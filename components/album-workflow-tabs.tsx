@@ -15,6 +15,7 @@ type AlbumWorkflowTabsProps = {
   dashboardContent: ReactNode;
   editorContent: ReactNode;
   uploadContent: ReactNode;
+  showModeSwitcher?: boolean;
 };
 
 const workflowKeys = [
@@ -65,7 +66,8 @@ export function AlbumWorkflowTabs({
   requireAlbumTab = true,
   dashboardContent,
   editorContent,
-  uploadContent
+  uploadContent,
+  showModeSwitcher = true
 }: AlbumWorkflowTabsProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -95,6 +97,7 @@ export function AlbumWorkflowTabs({
     const params = new URLSearchParams(searchString);
 
     params.set("albumMode", nextMode);
+    params.set("albumView", nextMode === "upload" ? "reviews" : "designs");
     params.delete("albumWorkspace");
     params.delete("albumDesignId");
     params.delete("albumEditor");
@@ -122,25 +125,27 @@ export function AlbumWorkflowTabs({
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
-            <div className="grid grid-cols-2 gap-1 rounded-md border border-ink/10 bg-white p-1">
-              {(["editor", "upload"] as AlbumMode[]).map((item) => {
-                const ItemIcon = modeCopy[item].icon;
-                const active = item === mode;
+            {showModeSwitcher ? (
+              <div className="grid grid-cols-2 gap-1 rounded-md border border-ink/10 bg-white p-1">
+                {(["editor", "upload"] as AlbumMode[]).map((item) => {
+                  const ItemIcon = modeCopy[item].icon;
+                  const active = item === mode;
 
-                return (
-                  <Link
-                    key={item}
-                    href={modeHref(item)}
-                    className={`inline-flex min-h-9 items-center justify-center gap-2 rounded px-3 text-sm font-medium transition ${
-                      active ? "bg-ink text-white" : "text-graphite hover:bg-ink/5 hover:text-ink"
-                    }`}
-                  >
-                    <ItemIcon size={15} />
-                    {modeCopy[item].title}
-                  </Link>
-                );
-              })}
-            </div>
+                  return (
+                    <Link
+                      key={item}
+                      href={modeHref(item)}
+                      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded px-3 text-sm font-medium transition ${
+                        active ? "bg-ink text-white" : "text-graphite hover:bg-ink/5 hover:text-ink"
+                      }`}
+                    >
+                      <ItemIcon size={15} />
+                      {modeCopy[item].title}
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
             <Link
               href={backHref}
               className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-ink/15 bg-white px-3 text-sm font-medium text-ink transition hover:border-ink/30 sm:w-fit"

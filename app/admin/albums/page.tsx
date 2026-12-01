@@ -1,4 +1,5 @@
 import { AlbumDesignManager } from "@/components/album-design-manager";
+import { AlbumCollectionTabs, type AlbumCollectionView } from "@/components/album-collection-tabs";
 import { AlbumOverviewDashboard } from "@/components/album-overview-dashboard";
 import { AlbumReviewManager } from "@/components/album-review-manager";
 import { AlbumWorkflowTabs } from "@/components/album-workflow-tabs";
@@ -11,6 +12,14 @@ import { prisma } from "@/lib/prisma";
 import { GALLERY_MODE_FULL } from "@/lib/proofing";
 
 type AlbumMode = "editor" | "upload";
+
+function getAlbumView(flags: { albumView?: string; albumMode?: string }): AlbumCollectionView {
+  if (flags.albumMode === "upload" || flags.albumView === "reviews") {
+    return "reviews";
+  }
+
+  return "designs";
+}
 
 function getAlbumMode(flags: { albumMode?: string }): AlbumMode {
   return flags.albumMode === "upload" ? "upload" : "editor";
@@ -65,7 +74,6 @@ function getAlbumWorkflowOpen(flags: {
       flags.albumActiveSpread
   );
 }
-
 export default async function AdminAlbumsPage({
   searchParams
 }: {
@@ -92,11 +100,13 @@ export default async function AdminAlbumsPage({
     albumDesignId?: string;
     albumEditor?: string;
     albumActiveSpread?: string;
+    albumView?: string;
   }>;
 }) {
   const admin = await requireAdmin();
   const flags = await searchParams;
   const albumMode = getAlbumMode(flags);
+  const albumView = getAlbumView(flags);
   const albumWorkflowOpen = getAlbumWorkflowOpen(flags);
 
   await ensureAlbumReviewApprovalSchema();
@@ -348,12 +358,19 @@ export default async function AdminAlbumsPage({
         {flags.albumDesignError === "missing" ? <Alert title="Az albumterv nem található." variant="error" /> : null}
       </div>
 
+      <AlbumCollectionTabs
+        activeView={albumView}
+        designCount={albumDesigns.length}
+        reviewCount={albumReviews.length}
+      />
+
       <AlbumWorkflowTabs
         initialMode={albumMode}
         initialOpen={albumWorkflowOpen}
         requireAlbumTab={false}
-        backHref="/admin/albums"
-        dashboardContent={<AlbumOverviewDashboard customerId={null} designs={albumDesigns} reviews={albumReviews} />}
+        backHref={`/admin/albums?albumView=${albumView}`}
+        showModeSwitcher={false}
+        dashboardContent={<AlbumOverviewDashboard customerId={null} activeView={albumView} designs={albumDesigns} reviews={albumReviews} />}
         editorContent={
           <AlbumDesignManager
             customerId={null}

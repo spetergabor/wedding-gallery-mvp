@@ -25,6 +25,7 @@ import {
   Trash2
 } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
+import { AlbumCollectionTabs, type AlbumCollectionView } from "@/components/album-collection-tabs";
 import { AlbumDesignManager } from "@/components/album-design-manager";
 import { AlbumOverviewDashboard } from "@/components/album-overview-dashboard";
 import { AlbumReviewManager } from "@/components/album-review-manager";
@@ -1231,6 +1232,14 @@ function getAlbumMode(flags: { albumMode?: string }): AlbumMode {
   return flags.albumMode === "upload" ? "upload" : "editor";
 }
 
+function getAlbumView(flags: { albumView?: string; albumMode?: string }): AlbumCollectionView {
+  if (flags.albumMode === "upload" || flags.albumView === "reviews") {
+    return "reviews";
+  }
+
+  return "designs";
+}
+
 function getAlbumWorkflowOpen(flags: {
   albumCreated?: string;
   albumDeleted?: string;
@@ -1280,7 +1289,6 @@ function getAlbumWorkflowOpen(flags: {
       flags.albumActiveSpread
   );
 }
-
 export default async function AdminClientDetailPage({
   params,
   searchParams
@@ -1347,6 +1355,7 @@ export default async function AdminClientDetailPage({
     albumDesignId?: string;
     albumEditor?: string;
     albumActiveSpread?: string;
+    albumView?: string;
     full?: string;
   }>;
 }) {
@@ -1354,6 +1363,7 @@ export default async function AdminClientDetailPage({
   const copy = CLIENT_DETAIL_COPY[language];
   const activeTab = getActiveTab(flags);
   const albumMode = getAlbumMode(flags);
+  const albumView = getAlbumView(flags);
   const albumWorkflowOpen = getAlbumWorkflowOpen(flags);
   const customer = await prisma.customer.findFirst({
     where: customerAccessWhere(admin, id),
@@ -2305,11 +2315,18 @@ export default async function AdminClientDetailPage({
       </div>
 
       <div data-customer-tab-panel="album" hidden={activeTab !== "album"}>
+        <AlbumCollectionTabs
+          customerId={customer.id}
+          activeView={albumView}
+          designCount={albumDesigns.length}
+          reviewCount={albumReviews.length}
+        />
         <AlbumWorkflowTabs
           initialMode={albumMode}
           initialOpen={albumWorkflowOpen}
-          backHref={`/admin/clients/${customer.id}?tab=album`}
-          dashboardContent={<AlbumOverviewDashboard customerId={customer.id} designs={albumDesigns} reviews={albumReviews} />}
+          backHref={`/admin/clients/${customer.id}?tab=album&albumView=${albumView}`}
+          showModeSwitcher={false}
+          dashboardContent={<AlbumOverviewDashboard customerId={customer.id} activeView={albumView} designs={albumDesigns} reviews={albumReviews} />}
           editorContent={
             <AlbumDesignManager
               customerId={customer.id}
