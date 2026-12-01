@@ -168,6 +168,32 @@ export async function updateGiftCardOrderDetails(input: UpdateGiftCardOrderDetai
   return { ok: true as const, ...invoiceResult(invoice) };
 }
 
+export async function createGiftCardOrderInvoice(orderId: string) {
+  if (typeof orderId !== "string" || !orderId) {
+    return { ok: false as const, message: "Érvénytelen ajándékkártya-rendelés." };
+  }
+
+  const session = await requireAdmin();
+  const result = await maybeCreateGiftCardInvoice(orderId, ownerAdminId(session), { requireDelivered: false });
+  revalidatePath("/admin/gift-card-orders");
+  revalidatePath("/admin/invoices");
+
+  if (result.status === "created") {
+    return { ok: true as const, invoiceId: result.invoiceId, invoiceNumber: result.invoiceNumber };
+  }
+  if (result.status === "already-created" && result.invoiceId) {
+    return { ok: true as const, invoiceId: result.invoiceId, invoiceNumber: result.invoiceNumber };
+  }
+  if (result.status === "not-ready") {
+    return { ok: false as const, message: "A számla létrehozásához előbb add meg a rendelés összegét." };
+  }
+
+  return {
+    ok: false as const,
+    message: result.status === "error" ? result.message : "Ehhez a rendeléshez már tartozik egy külső számlaszám."
+  };
+}
+
 export async function deleteGiftCardOrder(orderId: string) {
   if (typeof orderId !== "string" || !orderId) {
     return { ok: false as const, message: "Invalid gift card order." };

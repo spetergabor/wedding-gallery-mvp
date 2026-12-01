@@ -1,10 +1,10 @@
 "use client";
 
-import { LoaderCircle, Pencil, Trash2, X } from "lucide-react";
+import { FilePlus2, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { deleteGiftCardOrder, updateGiftCardOrderDetails } from "@/lib/gift-card-order-actions";
+import { createGiftCardOrderInvoice, deleteGiftCardOrder, updateGiftCardOrderDetails } from "@/lib/gift-card-order-actions";
 
 type Order = {
   id: string;
@@ -55,6 +55,8 @@ type Labels = {
   photographed: string;
   saveError: string;
   deleteError: string;
+  createInvoice: string;
+  creatingInvoice: string;
 };
 
 type Props = {
@@ -167,19 +169,52 @@ export function GiftCardOrderActions({ order, labels }: Props) {
     });
   }
 
+  function createInvoice() {
+    setError("");
+    startTransition(async () => {
+      try {
+        const result = await createGiftCardOrderInvoice(order.id);
+        if (!result.ok) {
+          setError(result.message || labels.saveError);
+          return;
+        }
+        router.push(`/admin/invoices/${result.invoiceId}`);
+        router.refresh();
+      } catch {
+        setError(labels.saveError);
+      }
+    });
+  }
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setEmail(order.email ?? "");
-          setOpen(true);
-        }}
-        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-canvas"
-      >
-        <Pencil size={13} />
-        {labels.edit}
-      </button>
+      <div className="grid min-w-32 gap-1.5">
+        {!order.invoiceId && !order.invoiceNumber ? (
+          <button
+            type="button"
+            onClick={createInvoice}
+            disabled={pending}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-ink px-2.5 text-xs font-medium text-white transition hover:bg-graphite disabled:cursor-wait disabled:opacity-65"
+          >
+            {pending ? <LoaderCircle size={13} className="animate-spin" /> : <FilePlus2 size={13} />}
+            {pending ? labels.creatingInvoice : labels.createInvoice}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            setEmail(order.email ?? "");
+            setError("");
+            setOpen(true);
+          }}
+          disabled={pending}
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-canvas disabled:opacity-65"
+        >
+          <Pencil size={13} />
+          {labels.edit}
+        </button>
+        {error && !open ? <span className="max-w-40 text-left text-[11px] leading-4 text-red-600">{error}</span> : null}
+      </div>
 
       {open ? createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/45 p-4" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>

@@ -7,6 +7,7 @@ import {
   loadInvoiceWorkspaceSettings,
   missingIssuerFields
 } from "@/lib/customer-invoices";
+import { giftCardInvoiceAddress, giftCardInvoiceDueDate } from "@/lib/gift-card-invoice-utils";
 import { persistGeneratedInvoicePdf } from "@/lib/generated-invoice-service";
 import { prisma } from "@/lib/prisma";
 
@@ -21,28 +22,12 @@ function issueDateNow() {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12));
 }
 
-function addUtcDays(date: Date, days: number) {
-  const result = new Date(date);
-  result.setUTCDate(result.getUTCDate() + days);
-  return result;
-}
-
-function legacyAddressParts(deliveryAddress: string | null) {
-  if (!deliveryAddress) return { addressLine1: null, postalCode: null, city: null };
-  const parts = deliveryAddress.split(",").map((part) => part.trim()).filter(Boolean);
-  const locality = parts.at(-1) ?? "";
-  const localityMatch = locality.match(/^(\d{4,10})\s+(.+)$/);
-  if (!localityMatch) {
-    return { addressLine1: deliveryAddress, postalCode: null, city: null };
-  }
-  return {
-    addressLine1: parts.slice(0, -1).join(", ") || null,
-    postalCode: localityMatch[1] ?? null,
-    city: localityMatch[2] ?? null
-  };
-}
-
-export async function maybeCreateGiftCardInvoice(orderId: string, adminId: string): Promise<InvoiceGenerationResult> {
+export async function maybeCreateGiftCardInvoice(
+  orderId: string,
+  adminId: string,
+  options: { requireDelivered?: boolean } = {}
+): Promise<InvoiceGenerationResult> {
+  const requireDelivered = options.requireDelivered ?? true;
   const candidate = await prisma.giftCardOrder.findFirst({
     where: { id: orderId, adminId },
     select: { delivered: true, amountCents: true, invoiceId: true, invoiceNumber: true }
@@ -51,7 +36,9 @@ export async function maybeCreateGiftCardInvoice(orderId: string, adminId: strin
   if (candidate.invoiceId || candidate.invoiceNumber) {
     return { status: "already-created", invoiceId: candidate.invoiceId, invoiceNumber: candidate.invoiceNumber };
   }
-  if (!candidate.delivered || !candidate.amountCents || candidate.amountCents <= 0) return { status: "not-ready" };
+  if ((requireDelivered && !candidate.delivered) || !candidate.amountCents || candidate.amountCents <= 0) {
+    return { status: "not-ready" };
+  }
 
   const workspace = await loadInvoiceWorkspaceSettings(adminId);
   if (!workspace) return { status: "error", message: "A számlázási workspace nem található." };
@@ -67,7 +54,7 @@ export async function maybeCreateGiftCardInvoice(orderId: string, adminId: strin
   }
 
   const issueDate = issueDateNow();
-  const dueDate = addUtcDays(issueDate, workspace.invoiceSettings.invoiceDueDays);
+  const dueDate = giftCardInvoiceDueDate(issueDate);
   const taxMode = workspace.invoiceSettings.invoiceTaxMode === "taxable" ? "taxable" : "small_business";
   const vatRate = taxMode === "taxable" ? workspace.invoiceSettings.invoiceDefaultVatRate : 0;
 
@@ -84,7 +71,7 @@ export async function maybeCreateGiftCardInvoice(orderId: string, adminId: strin
       if (order.invoiceId || order.invoiceNumber) {
         return { status: "already-created" as const, invoiceId: order.invoiceId, invoiceNumber: order.invoiceNumber };
       }
-      if (!order.delivered || !order.amountCents || order.amountCents <= 0) {
+      if ((requireDelivered && !order.delivered) || !order.amountCents || order.amountCents <= 0) {
         return { status: "not-ready" as const };
       }
 
@@ -98,7 +85,7 @@ export async function maybeCreateGiftCardInvoice(orderId: string, adminId: strin
         prefix: workspace.invoiceSettings.invoicePrefix,
         sequenceStart: workspace.invoiceSettings.invoiceSequenceStart
       });
-      const fallbackAddress = legacyAddressParts(order.deliveryAddress);
+      const billingAddress = giftCardInvoiceAddress(order);
       const invoice = await tx.customerInvoice.create({
         data: {
           adminId,
@@ -116,10 +103,10 @@ export async function maybeCreateGiftCardInvoice(orderId: string, adminId: strin
             name: order.customerName,
             email: order.email,
             secondaryEmail: null,
-            addressLine1: order.deliveryAddressLine1 || fallbackAddress.addressLine1,
-            postalCode: order.deliveryPostalCode || fallbackAddress.postalCode,
-            city: order.deliveryCity || fallbackAddress.city,
-            country: order.deliveryCountry || "Österreich",
+            addressLine1: billingAddress.addressLine1,
+            postalCode: billingAddress.postalCode,
+            city: billingAddress.city,
+            country: billingAddress.country,
             uid: null
           },
           taxNotice: taxMode === "taxable" ? INVOICE_STANDARD_TAX_NOTICE : INVOICE_TAX_NOTICE,

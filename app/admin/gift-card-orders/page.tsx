@@ -53,6 +53,8 @@ const COPY = {
     noEmail: "Nincs e-mail",
     noAddress: "Nincs megadva",
     noInvoice: "Nincs számla",
+    createInvoice: "Számla létrehozása",
+    creatingInvoice: "Létrehozás…",
     noMessage: "–",
     paid: "Fizetve",
     awaitingPayment: "Nincs fizetve",
@@ -107,6 +109,8 @@ const COPY = {
     noEmail: "Keine E-Mail",
     noAddress: "Nicht angegeben",
     noInvoice: "Keine Rechnung",
+    createInvoice: "Rechnung erstellen",
+    creatingInvoice: "Erstellen…",
     noMessage: "–",
     paid: "Bezahlt",
     awaitingPayment: "Nicht bezahlt",
@@ -161,6 +165,8 @@ const COPY = {
     noEmail: "No email",
     noAddress: "Not provided",
     noInvoice: "No invoice",
+    createInvoice: "Create invoice",
+    creatingInvoice: "Creating…",
     noMessage: "–",
     paid: "Paid",
     awaitingPayment: "Not paid",
@@ -267,7 +273,7 @@ export default async function GiftCardOrdersPage({ searchParams }: { searchParam
                   <th className="min-w-60 border-r border-ink/10 px-4 py-3 font-semibold">{copy.message}</th>
                   <th className="min-w-40 border-r border-ink/10 px-4 py-3 font-semibold">{copy.invoice}</th>
                   <th className="min-w-64 border-r border-ink/10 px-4 py-3 font-semibold">{copy.address}</th>
-                  <th className="sticky right-0 z-30 w-32 bg-stone-100 px-3 py-3 text-center font-semibold">{copy.actions}</th>
+                  <th className="sticky right-0 z-30 w-44 bg-stone-100 px-3 py-3 text-center font-semibold">{copy.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -388,7 +394,9 @@ export default async function GiftCardOrdersPage({ searchParams }: { searchParam
                           paid: copy.paidColumn,
                           photographed: copy.photographedColumn,
                           saveError: copy.saveError,
-                          deleteError: copy.deleteError
+                          deleteError: copy.deleteError,
+                          createInvoice: copy.createInvoice,
+                          creatingInvoice: copy.creatingInvoice
                         }}
                       />
                     </td>
