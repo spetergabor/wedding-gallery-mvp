@@ -92,3 +92,17 @@ export function albumDesignSlotFramesToMap(frames: AlbumDesignSlotFrame[]) {
     ])
   );
 }
+
+export function mirrorAlbumDesignSlotFramesHorizontally<T extends { x: number; y: number; width: number; height: number }>(
+  frames: Record<number, T>
+) {
+  return Object.fromEntries(
+    Object.entries(frames).map(([slotIndex, frame]) => [
+      Number(slotIndex),
+      {
+        ...frame,
+        x: Math.min(100 - frame.width, Math.max(0, 100 - frame.x - frame.width))
+      }
+    ])
+  ) as Record<number, T>;
+}

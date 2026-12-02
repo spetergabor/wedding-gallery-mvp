@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { AlignCenter, AlignLeft, AlignRight, Download, GripVertical, Grid3X3, Images, Maximize2, MousePointer2, Plus, Save, Search, Shuffle, Trash2, Type, UploadCloud, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Download, FlipHorizontal2, GripVertical, Grid3X3, Images, Maximize2, MousePointer2, Plus, Save, Search, Shuffle, Trash2, Type, UploadCloud, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type WheelEvent } from "react";
 import { AlbumSpreadSlotEditor } from "@/components/album-spread-slot-editor";
 import { FormSubmitButton } from "@/components/form-submit-button";
@@ -16,7 +16,7 @@ import {
   saveAlbumDesignSpreadDraftsInlineAction,
   updateAlbumDesignSpreadLayoutOnlyAction
 } from "@/lib/album-design-actions";
-import { albumDesignSlotFramesToMap, normalizeAlbumDesignSlotFrames } from "@/lib/album-design-slot-frames";
+import { albumDesignSlotFramesToMap, mirrorAlbumDesignSlotFramesHorizontally, normalizeAlbumDesignSlotFrames } from "@/lib/album-design-slot-frames";
 import { ALBUM_LAYOUT_TEMPLATES, ALBUM_SPREAD_BACKGROUND, getAlbumLayoutPreviewSlotInsetPx, getAlbumSlotEdgeInsetsPx } from "@/lib/album-design-templates";
 import { GALLERY_MODE_ALBUM_SOURCE, PHOTO_DELIVERY_STAGE_FINAL } from "@/lib/proofing";
 
@@ -864,6 +864,39 @@ export function AlbumDesignWorkbench({
     }));
   }
 
+  function mirrorSpreadSlotsHorizontally(spreadId: string) {
+    const targetSpread = orderedSpreads.find((spread) => spread.id === spreadId);
+
+    if (!targetSpread) {
+      return;
+    }
+
+    const currentFrames = draftSlotFramesBySpread[spreadId] ?? getSpreadSlotFrameMap(targetSpread);
+    const mirroredFrames = mirrorAlbumDesignSlotFramesHorizontally(currentFrames);
+
+    setActiveSpreadId(spreadId);
+    setDraftSlotFramesBySpread((current) => ({
+      ...current,
+      [spreadId]: mirroredFrames
+    }));
+    setDraftItemsBySpread((current) => ({
+      ...current,
+      [spreadId]: (current[spreadId] ?? getOrderedItems(targetSpread)).map((item) => {
+        const mirroredFrame = mirroredFrames[item.slotIndex];
+
+        return mirroredFrame
+          ? {
+              ...item,
+              x: mirroredFrame.x,
+              y: mirroredFrame.y,
+              width: mirroredFrame.width,
+              height: mirroredFrame.height
+            }
+          : item;
+      })
+    }));
+  }
+
   function setSelectedTextItemForSpread(spreadId: string, textItemId: string | null) {
     setSelectedTextItemIdBySpread((current) => ({
       ...current,
@@ -1506,6 +1539,15 @@ export function AlbumDesignWorkbench({
                             >
                               <Grid3X3 size={15} />
                               Layout cseréje
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => mirrorSpreadSlotsHorizontally(spread.id)}
+                              className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-ink/15 bg-white px-3 text-sm font-medium text-ink transition hover:border-ink/30"
+                              title="A slotok bal–jobb pozícióját cseréli fel; a képek és a slotok tájolása változatlan marad"
+                            >
+                              <FlipHorizontal2 size={15} />
+                              Slotok tükrözése
                             </button>
                             <form action={regenerateAlbumDesignSpreadLayoutAction.bind(null, customerId, designId, spread.id)}>
                               <FormSubmitButton
