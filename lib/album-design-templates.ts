@@ -438,15 +438,15 @@ export const ALBUM_LAYOUT_TEMPLATES: AlbumLayoutTemplate[] = [
     photoCount: 10,
     slots: [
       { x: 0, y: 16, width: 25, height: 34 },
-      { x: 25, y: 16, width: 24, height: 34 },
-      { x: 49, y: 16, width: 25, height: 34 },
-      { x: 74, y: 16, width: 12, height: 34 },
-      { x: 86, y: 16, width: 14, height: 34 },
+      { x: 25, y: 16, width: 25, height: 34 },
+      { x: 50, y: 16, width: 25, height: 34 },
+      { x: 75, y: 16, width: 12.5, height: 34 },
+      { x: 87.5, y: 16, width: 12.5, height: 34 },
       { x: 0, y: 50, width: 25, height: 34 },
-      { x: 25, y: 50, width: 12, height: 34 },
-      { x: 37, y: 50, width: 12, height: 34 },
-      { x: 49, y: 50, width: 25, height: 34 },
-      { x: 74, y: 50, width: 26, height: 34 }
+      { x: 25, y: 50, width: 12.5, height: 34 },
+      { x: 37.5, y: 50, width: 12.5, height: 34 },
+      { x: 50, y: 50, width: 25, height: 34 },
+      { x: 75, y: 50, width: 25, height: 34 }
     ]
   }
 ];
