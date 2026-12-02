@@ -855,6 +855,7 @@ export function AlbumSpreadSlotEditor({
   onDraftSlotFramesChange,
   selectedSlotIndex,
   onSelectedSlotIndexChange,
+  onSlotPhotoFocusRequest,
   onFocusSpread,
   onPhotoDropToSlot,
   textItems = [],
@@ -879,6 +880,7 @@ export function AlbumSpreadSlotEditor({
   onDraftSlotFramesChange?: (updater: (frames: Record<number, SlotFrame>) => Record<number, SlotFrame>) => void;
   selectedSlotIndex: number;
   onSelectedSlotIndexChange: (slotIndex: number) => void;
+  onSlotPhotoFocusRequest?: (slotIndex: number) => void;
   onFocusSpread?: () => void;
   onPhotoDropToSlot?: (slotIndex: number, photoId: string) => void;
   textItems?: SpreadTextItem[];
@@ -1064,32 +1066,45 @@ export function AlbumSpreadSlotEditor({
     return () => window.removeEventListener("keydown", handleSlotNudge);
   });
 
-  function selectSlot(slotIndex: number, additive = false) {
+  function selectSlot(slotIndex: number, additive = false, revealPhoto = false) {
     onFocusSpread?.();
 
     if (!additive) {
       setSelectedSlotIndices([slotIndex]);
       onSelectedSlotIndexChange(slotIndex);
+      if (revealPhoto) {
+        onSlotPhotoFocusRequest?.(slotIndex);
+      }
       return;
     }
 
     if (selectedSlotIndices.includes(slotIndex)) {
       if (selectedSlotIndices.length === 1) {
+        if (revealPhoto) {
+          onSlotPhotoFocusRequest?.(slotIndex);
+        }
         return;
       }
 
       const nextSelection = selectedSlotIndices.filter((selectedIndex) => selectedIndex !== slotIndex);
       setSelectedSlotIndices(nextSelection);
-      onSelectedSlotIndexChange(nextSelection[nextSelection.length - 1]);
+      const nextPrimarySlotIndex = nextSelection[nextSelection.length - 1];
+      onSelectedSlotIndexChange(nextPrimarySlotIndex);
+      if (revealPhoto) {
+        onSlotPhotoFocusRequest?.(nextPrimarySlotIndex);
+      }
       return;
     }
 
     setSelectedSlotIndices([...selectedSlotIndices, slotIndex]);
     onSelectedSlotIndexChange(slotIndex);
+    if (revealPhoto) {
+      onSlotPhotoFocusRequest?.(slotIndex);
+    }
   }
 
   function selectSlotFromPointer(slotIndex: number, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) {
-    selectSlot(slotIndex, event.shiftKey || event.metaKey || event.ctrlKey);
+    selectSlot(slotIndex, event.shiftKey || event.metaKey || event.ctrlKey, true);
   }
 
   function selectAllSlots() {

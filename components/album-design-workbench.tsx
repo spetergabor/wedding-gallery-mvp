@@ -400,6 +400,7 @@ export function AlbumDesignWorkbench({
   const [isSavingBeforeCreate, setIsSavingBeforeCreate] = useState(false);
   const saveAllFormRef = useRef<HTMLFormElement | null>(null);
   const photoTrayScrollRef = useRef<HTMLDivElement | null>(null);
+  const photoTrayItemRefs = useRef(new Map<string, HTMLButtonElement>());
   const photoTrayScrollLeftRef = useRef(0);
   const workbenchZoomRef = useRef(workbenchZoom);
   const workbenchScrollRef = useRef<HTMLElement | null>(null);
@@ -668,6 +669,43 @@ export function AlbumDesignWorkbench({
         [spreadId]: slotIndex
       }));
     }
+  }
+
+  function revealSpreadSlotPhoto(spreadId: string, slotIndex: number) {
+    const targetSpread = orderedSpreads.find((spread) => spread.id === spreadId);
+
+    if (!targetSpread) {
+      return;
+    }
+
+    const targetItem = (draftItemsBySpread[spreadId] ?? getOrderedItems(targetSpread)).find(
+      (item) => item.slotIndex === slotIndex
+    );
+
+    if (!targetItem) {
+      return;
+    }
+
+    const normalizedQuery = photoQuery.trim().toLowerCase();
+
+    if (normalizedQuery && !targetItem.photo.filename.toLowerCase().includes(normalizedQuery)) {
+      setPhotoQuery("");
+    }
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const tray = photoTrayScrollRef.current;
+        const photoCard = photoTrayItemRefs.current.get(targetItem.photo.id);
+
+        if (!tray || !photoCard) {
+          return;
+        }
+
+        const targetLeft = Math.max(0, photoCard.offsetLeft - (tray.clientWidth - photoCard.clientWidth) / 2);
+        photoTrayScrollLeftRef.current = targetLeft;
+        tray.scrollTo({ left: targetLeft, behavior: "smooth" });
+      });
+    });
   }
 
   function updateSpreadDropTarget(event: DragEvent<HTMLDivElement>, spreadId: string) {
@@ -1506,6 +1544,7 @@ export function AlbumDesignWorkbench({
                           onDraftSlotFramesChange={(updater) => updateSpreadSlotFrames(spread.id, updater)}
                           selectedSlotIndex={selectedSlotIndex}
                           onSelectedSlotIndexChange={(slotIndex) => setActiveSpreadAndSlot(spread.id, slotIndex)}
+                          onSlotPhotoFocusRequest={(slotIndex) => revealSpreadSlotPhoto(spread.id, slotIndex)}
                           onFocusSpread={() => setActiveSpreadId(spread.id)}
                           onPhotoDropToSlot={(slotIndex, photoId) => replaceSpreadSlotPhotoById(spread.id, slotIndex, photoId)}
                           textItems={draftTextItems}
@@ -1682,6 +1721,13 @@ export function AlbumDesignWorkbench({
                   return (
                     <button
                       key={photo.id}
+                      ref={(element) => {
+                        if (element) {
+                          photoTrayItemRefs.current.set(photo.id, element);
+                        } else {
+                          photoTrayItemRefs.current.delete(photo.id);
+                        }
+                      }}
                       type="button"
                       draggable={Boolean(activeSpread)}
                       onDragStart={(event) => {
