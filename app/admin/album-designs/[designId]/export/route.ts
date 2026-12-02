@@ -12,6 +12,7 @@ import { requireAdmin } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
+const ALBUM_EXPORT_RENDER_BATCH_SIZE = 3;
 
 function albumDesignZipResponse(design: NonNullable<Awaited<ReturnType<typeof loadAlbumDesignForExport>>>) {
   const zip = new ZipArchive({
@@ -27,9 +28,18 @@ function albumDesignZipResponse(design: NonNullable<Awaited<ReturnType<typeof lo
 
   void (async () => {
     try {
-      for (const spread of design.spreads) {
-        const jpegBuffer = await renderAlbumDesignSpreadJpeg(spread);
-        zip.append(jpegBuffer, { name: albumDesignSpreadExportFilename(spread) });
+      for (let index = 0; index < design.spreads.length; index += ALBUM_EXPORT_RENDER_BATCH_SIZE) {
+        const batch = design.spreads.slice(index, index + ALBUM_EXPORT_RENDER_BATCH_SIZE);
+        const renderedBatch = await Promise.all(
+          batch.map(async (spread) => ({
+            spread,
+            jpegBuffer: await renderAlbumDesignSpreadJpeg(spread)
+          }))
+        );
+
+        for (const { spread, jpegBuffer } of renderedBatch) {
+          zip.append(jpegBuffer, { name: albumDesignSpreadExportFilename(spread) });
+        }
       }
 
       await zip.finalize();
