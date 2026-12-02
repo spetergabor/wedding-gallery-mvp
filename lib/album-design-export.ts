@@ -8,6 +8,7 @@ import {
   ALBUM_DESIGN_EXPORT_WIDTH,
   ALBUM_SPREAD_BACKGROUND,
   getAlbumLayoutExportSlotInsetPx,
+  getAlbumLayoutGapAtSpine,
   getAlbumLayoutTemplate,
   getAlbumSlotCustomGapInsetsPx,
   getAlbumSlotEdgeInsetsPx
@@ -654,6 +655,7 @@ async function renderTextItemBuffer(
 export async function renderAlbumDesignSpreadJpeg(spread: AlbumDesignSpreadExportData, options: AlbumDesignSpreadRenderOptions = {}) {
   const renderOptions = resolveAlbumDesignSpreadRenderOptions(options);
   const slotInset = Math.round(getAlbumLayoutExportSlotInsetPx(spread.layoutKey) * (renderOptions.width / ALBUM_DESIGN_EXPORT_WIDTH));
+  const gapAtSpine = getAlbumLayoutGapAtSpine(spread.layoutKey);
   const customSlotGap = spread.slotGapPx === null ? null : spread.slotGapPx * (renderOptions.width / ALBUM_DESIGN_EXPORT_WIDTH);
   const photoComposites = await Promise.all(
     spread.items.map(async (item) => {
@@ -665,7 +667,7 @@ export async function renderAlbumDesignSpreadJpeg(spread: AlbumDesignSpreadExpor
       const slotWidth = Math.round((item.width / 100) * renderOptions.width);
       const slotHeight = Math.round((item.height / 100) * renderOptions.height);
       const rawEdgeInsets = customSlotGap === null
-        ? getAlbumSlotEdgeInsetsPx(item, slotInset)
+        ? getAlbumSlotEdgeInsetsPx(item, slotInset, gapAtSpine)
         : getAlbumSlotCustomGapInsetsPx(item, customSlotGap);
       const edgeInsets = {
         left: Math.floor(rawEdgeInsets.left),

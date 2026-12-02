@@ -12,6 +12,7 @@ export type AlbumLayoutTemplate = {
   slots: AlbumLayoutSlot[];
   previewSlotInsetPx?: number;
   exportSlotInsetPx?: number;
+  gapAtSpine?: boolean;
 };
 
 export const ALBUM_SPREAD_BACKGROUND = "#ffffff";
@@ -29,10 +30,15 @@ function isAlbumPageHorizontalEdge(value: number) {
   return value <= ALBUM_SLOT_EDGE_EPSILON_PERCENT || value >= 100 - ALBUM_SLOT_EDGE_EPSILON_PERCENT;
 }
 
-export function getAlbumSlotEdgeInsetsPx(slot: AlbumLayoutSlot, insetPx: number) {
+export function getAlbumSlotEdgeInsetsPx(slot: AlbumLayoutSlot, insetPx: number, gapAtSpine = false) {
+  const isVerticalOuterEdge = (value: number) =>
+    gapAtSpine
+      ? value <= ALBUM_SLOT_EDGE_EPSILON_PERCENT || value >= 100 - ALBUM_SLOT_EDGE_EPSILON_PERCENT
+      : isAlbumPageVerticalEdge(value);
+
   return {
-    left: isAlbumPageVerticalEdge(slot.x) ? 0 : insetPx,
-    right: isAlbumPageVerticalEdge(slot.x + slot.width) ? 0 : insetPx,
+    left: isVerticalOuterEdge(slot.x) ? 0 : insetPx,
+    right: isVerticalOuterEdge(slot.x + slot.width) ? 0 : insetPx,
     top: isAlbumPageHorizontalEdge(slot.y) ? 0 : insetPx,
     bottom: isAlbumPageHorizontalEdge(slot.y + slot.height) ? 0 : insetPx
   };
@@ -436,6 +442,7 @@ export const ALBUM_LAYOUT_TEMPLATES: AlbumLayoutTemplate[] = [
     key: "ten-dense-story-grid",
     name: "Tíz képes sűrű történet",
     photoCount: 10,
+    gapAtSpine: true,
     slots: [
       { x: 0, y: 16, width: 25, height: 34 },
       { x: 25, y: 16, width: 25, height: 34 },
@@ -461,6 +468,10 @@ export function getAlbumLayoutPreviewSlotInsetPx(layoutKey: string) {
 
 export function getAlbumLayoutExportSlotInsetPx(layoutKey: string) {
   return getAlbumLayoutTemplate(layoutKey).exportSlotInsetPx ?? ALBUM_SPREAD_EXPORT_SLOT_INSET_PX;
+}
+
+export function getAlbumLayoutGapAtSpine(layoutKey: string) {
+  return getAlbumLayoutTemplate(layoutKey).gapAtSpine ?? false;
 }
 
 export function getAlbumLayoutTemplatesByPhotoCount(photoCount: number) {

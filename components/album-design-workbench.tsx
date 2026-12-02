@@ -17,7 +17,7 @@ import {
   updateAlbumDesignSpreadLayoutOnlyAction
 } from "@/lib/album-design-actions";
 import { albumDesignSlotFramesToMap, mirrorAlbumDesignSlotFramesHorizontally, normalizeAlbumDesignSlotFrames } from "@/lib/album-design-slot-frames";
-import { ALBUM_LAYOUT_TEMPLATES, ALBUM_SPREAD_BACKGROUND, getAlbumLayoutPreviewSlotInsetPx, getAlbumSlotEdgeInsetsPx } from "@/lib/album-design-templates";
+import { ALBUM_LAYOUT_TEMPLATES, ALBUM_SPREAD_BACKGROUND, getAlbumLayoutGapAtSpine, getAlbumLayoutPreviewSlotInsetPx, getAlbumSlotEdgeInsetsPx } from "@/lib/album-design-templates";
 import { GALLERY_MODE_ALBUM_SOURCE, PHOTO_DELIVERY_STAGE_FINAL } from "@/lib/proofing";
 
 type FavoritePhoto = {
@@ -271,11 +271,12 @@ function SpreadDraftInputs({
 function TemplatePreview({ layoutKey }: { layoutKey: string }) {
   const template = getTemplate(layoutKey);
   const inset = getAlbumLayoutPreviewSlotInsetPx(template.key);
+  const gapAtSpine = getAlbumLayoutGapAtSpine(template.key);
 
   return (
     <div className="relative aspect-[2/1] overflow-hidden rounded-md border border-ink/10" style={{ backgroundColor: ALBUM_SPREAD_BACKGROUND }}>
       {template.slots.map((slot, index) => {
-        const edgeInsets = getAlbumSlotEdgeInsetsPx(slot, inset);
+        const edgeInsets = getAlbumSlotEdgeInsetsPx(slot, inset, gapAtSpine);
 
         return (
           <div

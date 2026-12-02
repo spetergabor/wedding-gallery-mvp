@@ -8,6 +8,7 @@ import {
   ALBUM_DESIGN_EXPORT_WIDTH,
   ALBUM_SPREAD_BACKGROUND,
   getAlbumLayoutExportSlotInsetPx,
+  getAlbumLayoutGapAtSpine,
   getAlbumLayoutPreviewSlotInsetPx,
   getAlbumLayoutTemplate,
   getAlbumSlotCustomGapInsetsPx,
@@ -815,19 +816,19 @@ function applyUniformSlotGap(frames: Record<number, SlotFrame>, gapPx: number, s
   ) as Record<number, SlotFrame>;
 }
 
-function getSlotGapSummary(frames: Record<number, SlotFrame>, slotInsetPx: number, usesCustomGap = false) {
+function getSlotGapSummary(frames: Record<number, SlotFrame>, slotInsetPx: number, usesCustomGap = false, gapAtSpine = false) {
   const horizontalGaps = getNearestSlotPairs(frames, "horizontal").map((pair) => {
     const before = frames[pair.before];
     const after = frames[pair.after];
-    const beforeInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(before, slotInsetPx) : getAlbumSlotEdgeInsetsPx(before, slotInsetPx);
-    const afterInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(after, slotInsetPx) : getAlbumSlotEdgeInsetsPx(after, slotInsetPx);
+    const beforeInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(before, slotInsetPx) : getAlbumSlotEdgeInsetsPx(before, slotInsetPx, gapAtSpine);
+    const afterInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(after, slotInsetPx) : getAlbumSlotEdgeInsetsPx(after, slotInsetPx, gapAtSpine);
     return ((after.x - before.x - before.width) / 100) * ALBUM_DESIGN_EXPORT_WIDTH + beforeInsets.right + afterInsets.left;
   });
   const verticalGaps = getNearestSlotPairs(frames, "vertical").map((pair) => {
     const before = frames[pair.before];
     const after = frames[pair.after];
-    const beforeInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(before, slotInsetPx) : getAlbumSlotEdgeInsetsPx(before, slotInsetPx);
-    const afterInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(after, slotInsetPx) : getAlbumSlotEdgeInsetsPx(after, slotInsetPx);
+    const beforeInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(before, slotInsetPx) : getAlbumSlotEdgeInsetsPx(before, slotInsetPx, gapAtSpine);
+    const afterInsets = usesCustomGap ? getAlbumSlotCustomGapInsetsPx(after, slotInsetPx) : getAlbumSlotEdgeInsetsPx(after, slotInsetPx, gapAtSpine);
     return ((after.y - before.y - before.height) / 100) * ALBUM_DESIGN_EXPORT_HEIGHT + beforeInsets.bottom + afterInsets.top;
   });
   const gaps = [...horizontalGaps, ...verticalGaps].map((gap) => Math.max(0, Math.round(gap)));
@@ -918,6 +919,7 @@ export function AlbumSpreadSlotEditor({
   const selectedItem = draftItems.find((item) => item.slotIndex === selectedSlotIndex) ?? null;
   const slotInset = getAlbumLayoutPreviewSlotInsetPx(spread.layoutKey);
   const exportSlotInset = getAlbumLayoutExportSlotInsetPx(spread.layoutKey);
+  const gapAtSpine = getAlbumLayoutGapAtSpine(spread.layoutKey);
   const allSlotFrames = Object.fromEntries(
     template.slots.map((_, slotIndex) => [
       slotIndex,
@@ -927,7 +929,8 @@ export function AlbumSpreadSlotEditor({
   const currentSlotGap = getSlotGapSummary(
     allSlotFrames,
     slotGapPx ?? exportSlotInset,
-    slotGapPx !== null
+    slotGapPx !== null,
+    gapAtSpine
   );
 
   useEffect(() => {
@@ -960,12 +963,12 @@ export function AlbumSpreadSlotEditor({
         return [slotIndex, draftSlotFrames[slotIndex] ?? item ?? templateSlot];
       })
     ) as Record<number, SlotFrame>;
-    const gap = getSlotGapSummary(selectedFrames, slotGapPx ?? exportSlotInset, slotGapPx !== null);
+    const gap = getSlotGapSummary(selectedFrames, slotGapPx ?? exportSlotInset, slotGapPx !== null, gapAtSpine);
 
     if (gap.isUniform) {
       setGroupPaddingPx(gap.value);
     }
-  }, [draftItems, draftSlotFrames, exportSlotInset, selectedSlotIndices, slotGapPx, template.slots]);
+  }, [draftItems, draftSlotFrames, exportSlotInset, gapAtSpine, selectedSlotIndices, slotGapPx, template.slots]);
 
   useEffect(() => {
     if (!isTextToolActive || !selectedTextItemId) {
@@ -1134,7 +1137,7 @@ export function AlbumSpreadSlotEditor({
 
   function getPreviewSlotInsets(frame: SlotFrame) {
     return slotGapPx === null
-      ? getAlbumSlotEdgeInsetsPx(frame, slotInset)
+      ? getAlbumSlotEdgeInsetsPx(frame, slotInset, gapAtSpine)
       : getAlbumSlotCustomGapInsetsPx(frame, slotGapPx);
   }
 
@@ -1244,7 +1247,7 @@ export function AlbumSpreadSlotEditor({
 
   function getSlotPixelSize(frame: SlotFrame) {
     const exportInset = getAlbumLayoutExportSlotInsetPx(spread.layoutKey);
-    const edgeInsets = getAlbumSlotEdgeInsetsPx(frame, exportInset);
+    const edgeInsets = getAlbumSlotEdgeInsetsPx(frame, exportInset, gapAtSpine);
 
     return {
       width: Math.max(1, Math.round((frame.width / 100) * ALBUM_DESIGN_EXPORT_WIDTH) - edgeInsets.left - edgeInsets.right),
