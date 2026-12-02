@@ -383,6 +383,7 @@ export function AlbumDesignWorkbench({
   const [selectedTextItemIdBySpread, setSelectedTextItemIdBySpread] = useState<Record<string, string | null>>(() =>
     Object.fromEntries(spreads.map((spread) => [spread.id, null]))
   );
+  const [copiedSlotPhoto, setCopiedSlotPhoto] = useState<FavoritePhoto | null>(null);
   const [photoQuery, setPhotoQuery] = useState("");
   const [showUnusedOnly, setShowUnusedOnly] = useState(false);
   const [isTextToolActive, setIsTextToolActive] = useState(false);
@@ -551,14 +552,28 @@ export function AlbumDesignWorkbench({
     function closeOnEscape(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const isEditableTarget = target?.matches("input, textarea, select, [contenteditable='true']") ?? false;
+      const shortcutKey = event.key.toLowerCase();
+      const hasCopyPasteModifier = (event.metaKey || event.ctrlKey) && !event.altKey;
 
-      if (!isEditableTarget && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "t") {
+      if (!isEditableTarget && hasCopyPasteModifier && shortcutKey === "c" && activeSlotItem) {
+        event.preventDefault();
+        setCopiedSlotPhoto(activeSlotItem.photo);
+        return;
+      }
+
+      if (!isEditableTarget && hasCopyPasteModifier && shortcutKey === "v" && copiedSlotPhoto && activeSpread) {
+        event.preventDefault();
+        replaceSpreadSlotPhoto(activeSpread.id, activeSlotIndex, copiedSlotPhoto);
+        return;
+      }
+
+      if (!isEditableTarget && !event.metaKey && !event.ctrlKey && !event.altKey && shortcutKey === "t") {
         event.preventDefault();
         setIsTextToolActive(true);
         return;
       }
 
-      if (!isEditableTarget && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "v") {
+      if (!isEditableTarget && !event.metaKey && !event.ctrlKey && !event.altKey && shortcutKey === "v") {
         event.preventDefault();
         setIsTextToolActive(false);
         return;
@@ -601,7 +616,18 @@ export function AlbumDesignWorkbench({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [activeSpreadId, isCreateLayoutModalOpen, isEditorOpen, isTextToolActive, layoutModalSpreadId, selectedTextItemIdBySpread]);
+  }, [
+    activeSlotIndex,
+    activeSlotItem,
+    activeSpread,
+    activeSpreadId,
+    copiedSlotPhoto,
+    isCreateLayoutModalOpen,
+    isEditorOpen,
+    isTextToolActive,
+    layoutModalSpreadId,
+    selectedTextItemIdBySpread
+  ]);
 
   useEffect(() => {
     const element = workbenchScrollRef.current;
@@ -1715,6 +1741,15 @@ export function AlbumDesignWorkbench({
                   <p className="mt-1 text-xs text-white/60">
                     {activeSpread ? `${activeSpread.title ?? `Oldalpár ${activeSpread.sortOrder}`} · Slot ${activeSlotIndex + 1}` : "Nincs aktív oldalpár"}
                     {activeSlotItem ? ` · ${activeSlotItem.photo.filename}` : ""}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/55">
+                    <span>Képes slot: <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-white/80">Cmd/Ctrl+C</kbd></span>
+                    <span>Cél slot: <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-white/80">Cmd/Ctrl+V</kbd></span>
+                    {copiedSlotPhoto ? (
+                      <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-medium text-emerald-100">
+                        Másolva: {copiedSlotPhoto.filename}
+                      </span>
+                    ) : null}
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-[minmax(220px,360px)_auto]">
