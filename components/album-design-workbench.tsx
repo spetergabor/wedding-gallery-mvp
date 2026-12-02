@@ -1340,26 +1340,22 @@ export function AlbumDesignWorkbench({
                       {changedSpreadIds.length > 0 ? `Mentés (${changedSpreadIds.length})` : "Minden mentve"}
                     </FormSubmitButton>
                   </form>
-                  {changedSpreadIds.length === 0 ? (
-                    <a
-                      href={`/admin/album-designs/${designId}/export`}
-                      className="inline-flex size-9 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white transition hover:bg-white/15"
-                      aria-label="Összes oldalpár exportálása"
-                      title="Összes export"
-                    >
-                      <Download size={18} />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex size-9 cursor-not-allowed items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/40"
-                      aria-label="Összes oldalpár exportálása mentés után"
-                      title="Export előtt mentsd el a módosításokat"
-                    >
-                      <Download size={18} />
-                    </button>
-                  )}
+                  <a
+                    href={`/admin/album-designs/${designId}/export`}
+                    className={`inline-flex size-9 items-center justify-center rounded-md border text-white transition ${
+                      changedSpreadIds.length > 0
+                        ? "border-amber-300/30 bg-amber-400/15 hover:bg-amber-400/25"
+                        : "border-white/15 bg-white/10 hover:bg-white/15"
+                    }`}
+                    aria-label="Összes oldalpár exportálása"
+                    title={
+                      changedSpreadIds.length > 0
+                        ? "A legutóbb mentett verzió exportálása – a nem mentett módosítások nem kerülnek bele"
+                        : "Összes export"
+                    }
+                  >
+                    <Download size={18} />
+                  </a>
                   <button
                     type="button"
                     onClick={() => setIsEditorOpen(false)}
