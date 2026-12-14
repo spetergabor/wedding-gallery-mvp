@@ -2486,7 +2486,7 @@ export function PublicGallery({
       ) : null}
 
       {proofingSelection && isSelectionSummaryOpen && activeFavoriteList ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/60 px-5 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[1000] grid place-items-center bg-ink/60 px-5 backdrop-blur-sm">
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -2652,7 +2652,7 @@ export function PublicGallery({
       ) : null}
 
       {favoritesEnabled && favoriteEmailDialogMode ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/60 px-5 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[1000] grid place-items-center bg-ink/60 px-5 backdrop-blur-sm">
           <form onSubmit={submitFavoriteEmail} className="w-full max-w-md rounded-lg bg-white p-6 shadow-soft">
             <div className="flex items-start justify-between gap-4">
               <div>
