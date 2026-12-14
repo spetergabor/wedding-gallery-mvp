@@ -66,6 +66,7 @@ import {
   normalizeGalleryLogoSize,
   normalizeGalleryTitleSize
 } from "@/lib/gallery-appearance";
+import { resolveGalleryHeroTextColor } from "@/lib/gallery-hero-contrast";
 import { galleryDeliveryAllowsDownloads, galleryDeliveryLabel, galleryDeliveryUsesPayment } from "@/lib/gallery-delivery";
 import { paidGalleryScope } from "@/lib/gallery-sales-shared";
 import {
@@ -563,6 +564,16 @@ export default async function GalleryDetailPage({
     (coverPhoto?.mediaType !== "video" ? coverPhoto : null) ??
     designPreviewCandidates[0] ??
     null;
+  const accessibleGalleryHeroTextColor = await resolveGalleryHeroTextColor({
+    preferredColor: selectedGalleryTextColor,
+    backgroundColor: selectedGalleryBackgroundColor,
+    design: selectedGalleryDesign,
+    classicGradientIntensity: selectedClassicGradientIntensity,
+    coverImageUrl: designPreviewCoverPhoto?.previewUrl || designPreviewCoverPhoto?.imageUrl || null,
+    coverPositionX: gallery.coverPositionX,
+    coverPositionY: gallery.coverPositionY
+  });
+  const galleryHeroTextColorAdjusted = accessibleGalleryHeroTextColor !== selectedGalleryTextColor;
   const designPreviewGridPhotos = designPreviewCandidates
     .filter((photo) => photo.id !== designPreviewCoverPhoto?.id)
     .slice(0, 4);
@@ -1120,7 +1131,7 @@ export default async function GalleryDetailPage({
                                   <div className="absolute inset-0 bg-graphite" />
                                 )}
                                 <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(17,17,17,0.04),rgba(17,17,17,0.18)_48%,rgba(17,17,17,0.62))]" />
-                                <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4" style={{ color: selectedGalleryTextColor }}>
+                                <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4" style={{ color: accessibleGalleryHeroTextColor }}>
                                   <div className="min-w-0">
                                     <p className="text-[9px] font-bold uppercase tracking-[0.16em] opacity-85">SPETLY</p>
                                     <div className="mt-1 flex gap-1">
@@ -1205,7 +1216,7 @@ export default async function GalleryDetailPage({
                                   <div className="absolute inset-0 bg-graphite" />
                                 )}
                                 <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(17,17,17,0.12),rgba(17,17,17,0.56))]" />
-                                <div className="absolute inset-x-4 bottom-4" style={{ color: selectedGalleryTextColor }}>
+                                <div className="absolute inset-x-4 bottom-4" style={{ color: accessibleGalleryHeroTextColor }}>
                                   <p className="text-[10px] font-semibold uppercase opacity-75">Editorial</p>
                                   <p
                                     className="mt-1 max-w-[9ch] font-semibold leading-[0.95] drop-shadow"
@@ -1282,7 +1293,7 @@ export default async function GalleryDetailPage({
                               <div
                                 className="mx-auto h-3 w-32 rounded"
                                 style={{
-                                  backgroundColor: selectedGalleryTextColor,
+                                  backgroundColor: accessibleGalleryHeroTextColor,
                                   fontFamily: selectedGalleryTitleFont.family
                                 }}
                               />
@@ -1467,6 +1478,17 @@ export default async function GalleryDetailPage({
                       </label>
                     </div>
                   </div>
+                  <p
+                    className={`mt-3 rounded-md px-3 py-2 text-sm leading-5 ${
+                      galleryHeroTextColorAdjusted
+                        ? "border border-brass/20 bg-brass/10 text-ink"
+                        : "bg-paper text-graphite/70"
+                    }`}
+                  >
+                    {galleryHeroTextColorAdjusted
+                      ? `WCAG 2.2 AA: a választott hero szín kontrasztja kevés, ezért a publikus galéria automatikusan ${accessibleGalleryHeroTextColor.toUpperCase()} színt használ.`
+                      : "WCAG 2.2 AA védelem aktív: ha a hero szín nem éri el a 4,5:1 kontrasztot, a publikus galéria automatikusan világos vagy sötét színre vált."}
+                  </p>
                 </div>
 
                 <div className="rounded-md border border-ink/10 bg-white p-3">

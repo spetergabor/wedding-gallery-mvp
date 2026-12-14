@@ -66,6 +66,61 @@ export function galleryBodyTextColorOrDefault(value: unknown, fallback = "#11111
   return normalizeGalleryBodyTextColor(value) ?? fallback;
 }
 
+function colorChannelToLinear(value: number) {
+  const channel = value / 255;
+
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+export function galleryColorRelativeLuminance(value: unknown) {
+  const color = normalizeGalleryTextColor(value);
+
+  if (!color) {
+    return null;
+  }
+
+  const r = Number.parseInt(color.slice(1, 3), 16);
+  const g = Number.parseInt(color.slice(3, 5), 16);
+  const b = Number.parseInt(color.slice(5, 7), 16);
+
+  return 0.2126 * colorChannelToLinear(r) + 0.7152 * colorChannelToLinear(g) + 0.0722 * colorChannelToLinear(b);
+}
+
+export function galleryColorContrastRatio(foreground: unknown, background: unknown) {
+  const foregroundLuminance = galleryColorRelativeLuminance(foreground);
+  const backgroundLuminance = galleryColorRelativeLuminance(background);
+
+  if (foregroundLuminance === null || backgroundLuminance === null) {
+    return null;
+  }
+
+  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+  const darker = Math.min(foregroundLuminance, backgroundLuminance);
+
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function ensureWcagAaGalleryTextColor(
+  preferredColor: unknown,
+  backgroundColor: unknown,
+  minimumContrast = 4.5
+) {
+  const background = normalizeGalleryTextColor(backgroundColor) ?? "#ffffff";
+  const preferred = normalizeGalleryTextColor(preferredColor) ?? "#111111";
+  const preferredContrast = galleryColorContrastRatio(preferred, background) ?? 0;
+
+  if (preferredContrast >= minimumContrast) {
+    return preferred;
+  }
+
+  const dark = "#111111";
+  const light = "#ffffff";
+  const darkContrast = galleryColorContrastRatio(dark, background) ?? 0;
+  const lightContrast = galleryColorContrastRatio(light, background) ?? 0;
+
+  return lightContrast > darkContrast ? light : dark;
+}
+
 function normalizePixelValue(value: unknown, fallback: number, min: number, max: number) {
   const parsed = typeof value === "number" ? value : typeof value === "string" ? Number.parseInt(value, 10) : Number.NaN;
 

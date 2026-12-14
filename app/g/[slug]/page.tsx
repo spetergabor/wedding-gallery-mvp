@@ -33,7 +33,6 @@ import {
   galleryBackgroundColorOrDefault,
   galleryBodyFontDefinition,
   galleryBodyTextColorOrDefault,
-  galleryTextColorOrDefault,
   galleryTitleFontDefinition,
   normalizeClassicGradientIntensity,
   normalizeGalleryGridGap,
@@ -41,6 +40,7 @@ import {
   normalizeGalleryLogoSize,
   normalizeGalleryTitleSize
 } from "@/lib/gallery-appearance";
+import { resolveGalleryHeroTextColor } from "@/lib/gallery-hero-contrast";
 
 const GUEST_PHOTO_INITIAL_PAGE_SIZE = 48;
 const DEFAULT_PHOTOGRAPHER_WEBSITE_URL = "https://www.hochzeitsfotografgraz.at";
@@ -330,12 +330,21 @@ export default async function PublicGalleryPage({
   const showGalleryLogo = gallery.showGalleryLogo;
   const stickyToolbarDesign =
     galleryDesign === GALLERY_DESIGN_COVER_STICKY || galleryDesign === GALLERY_DESIGN_FULLSCREEN_COVER;
-  const heroTextColor = galleryTextColorOrDefault(
-    gallery.galleryTextColor,
-    stickyToolbarDesign ? "#ffffff" : "#111111"
-  );
   const galleryBackgroundColor = galleryBackgroundColorOrDefault(gallery.galleryBackgroundColor);
   const galleryBodyTextColor = galleryBodyTextColorOrDefault(gallery.galleryBodyTextColor);
+  const classicGradientIntensity = normalizeClassicGradientIntensity(gallery.classicGradientIntensity);
+  const heroTextColor = await resolveGalleryHeroTextColor({
+    preferredColor: gallery.galleryTextColor,
+    backgroundColor: galleryBackgroundColor,
+    design: galleryDesign,
+    classicGradientIntensity,
+    coverImageUrl:
+      gallery.galleryMode === GALLERY_MODE_GUEST
+        ? null
+        : coverPhoto?.previewUrl || coverPhoto?.imageUrl || null,
+    coverPositionX: gallery.coverPositionX,
+    coverPositionY: gallery.coverPositionY
+  });
   const heroTitleFont = galleryTitleFontDefinition(gallery.galleryTitleFont);
   const galleryBodyFont = galleryBodyFontDefinition(gallery.galleryBodyFont);
   const heroTitleSize = normalizeGalleryTitleSize(gallery.galleryTitleSize);
@@ -347,7 +356,6 @@ export default async function PublicGalleryPage({
     fontFamily: heroTitleFont.family,
     fontSize: galleryHeroTitleSizeClamp(heroTitleSize)
   };
-  const classicGradientIntensity = normalizeClassicGradientIntensity(gallery.classicGradientIntensity);
   const classicGradientStyle = { opacity: classicGradientIntensity / 100 };
   const classicGradientBackground = `linear-gradient(to bottom, ${rgbaFromHex(galleryBackgroundColor, 0)} 0%, ${rgbaFromHex(galleryBackgroundColor, 0.52)} 34%, ${rgbaFromHex(galleryBackgroundColor, 0.92)} 58%, ${galleryBackgroundColor} 82%, ${galleryBackgroundColor} 100%)`;
   const publicGridGap = normalizeGalleryGridGap(gallery.publicGridGap);
@@ -806,7 +814,7 @@ export default async function PublicGalleryPage({
                 {language === "hu" ? "Válasszátok ki azokat a fotókat, amelyeket végleges kidolgozásra szeretnétek." : "Wählt die Fotos aus, die ihr final bearbeiten lassen möchtet."}
               </p>
             ) : null}
-            <p className="mt-3 text-sm font-medium uppercase tracking-[0.24em]" style={{ color: galleryBodyTextColor }}>
+            <p className="mt-3 text-sm font-medium uppercase tracking-[0.24em]" style={{ color: heroTextColor }}>
               {visiblePhotos.length} {language === "hu" ? "média" : "Medien"}
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
