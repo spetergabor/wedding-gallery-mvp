@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateIrisRetouch, IRIS_FULFILLMENT_MODE } from "@/lib/iris-retouch-auth";
+import {
+  MINI_SESSION_BOOKING_SOURCE_BLOCKED,
+  MINI_SESSION_BOOKING_STATUS_CANCELLED
+} from "@/lib/mini-sessions";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -17,7 +21,16 @@ export async function GET(request: NextRequest) {
     take: 100,
     include: {
       eventDays: { orderBy: { date: "asc" } },
-      _count: { select: { bookings: true } }
+      _count: {
+        select: {
+          bookings: {
+            where: {
+              status: { not: MINI_SESSION_BOOKING_STATUS_CANCELLED },
+              source: { not: MINI_SESSION_BOOKING_SOURCE_BLOCKED }
+            }
+          }
+        }
+      }
     }
   });
 
