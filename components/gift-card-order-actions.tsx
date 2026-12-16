@@ -4,6 +4,7 @@ import { FilePlus2, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { InvoicePdfDownloadButton } from "@/components/invoice-pdf-download-button";
 import { createGiftCardOrderInvoice, deleteGiftCardOrder, updateGiftCardOrderDetails } from "@/lib/gift-card-order-actions";
 
 type Order = {
@@ -57,6 +58,7 @@ type Labels = {
   deleteError: string;
   createInvoice: string;
   creatingInvoice: string;
+  downloadInvoice: string;
 };
 
 type Props = {
@@ -178,7 +180,6 @@ export function GiftCardOrderActions({ order, labels }: Props) {
           setError(result.message || labels.saveError);
           return;
         }
-        router.push(`/admin/invoices/${result.invoiceId}`);
         router.refresh();
       } catch {
         setError(labels.saveError);
@@ -199,6 +200,14 @@ export function GiftCardOrderActions({ order, labels }: Props) {
             {pending ? <LoaderCircle size={13} className="animate-spin" /> : <FilePlus2 size={13} />}
             {pending ? labels.creatingInvoice : labels.createInvoice}
           </button>
+        ) : null}
+        {order.invoiceId ? (
+          <InvoicePdfDownloadButton
+            invoiceId={order.invoiceId}
+            filename={`${order.invoiceNumber ?? "szamla"}.pdf`}
+            label={labels.downloadInvoice}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-ink px-2.5 text-xs font-medium text-white transition hover:bg-graphite disabled:cursor-wait disabled:opacity-65"
+          />
         ) : null}
         <button
           type="button"

@@ -21,7 +21,7 @@ const COPY = {
     searchPlaceholder: "Keresés név, e-mail, cím vagy számlaszám alapján",
     search: "Keresés",
     results: "találat",
-    editHint: "Az állapotokat közvetlenül, a többi adatot a Szerkesztés gombbal módosíthatod. Elküldött állapot és megadott összeg esetén a számla automatikusan elkészül.",
+    editHint: "Az állapotokat közvetlenül, a többi adatot a Szerkesztés gombbal módosíthatod. Elküldött állapot és megadott összeg esetén a számla automatikusan elkészül, majd a műveleteknél azonnal letölthető.",
     customer: "Megrendelő neve",
     personCount: "Hány főre",
     recipient: "Megajándékozott neve",
@@ -55,6 +55,7 @@ const COPY = {
     noInvoice: "Nincs számla",
     createInvoice: "Számla létrehozása",
     creatingInvoice: "Létrehozás…",
+    downloadInvoice: "Számla letöltése",
     noMessage: "–",
     paid: "Fizetve",
     awaitingPayment: "Nincs fizetve",
@@ -77,7 +78,7 @@ const COPY = {
     searchPlaceholder: "Nach Name, E-Mail, Adresse oder Rechnungsnummer suchen",
     search: "Suchen",
     results: "Treffer",
-    editHint: "Status können direkt, weitere Daten über Bearbeiten geändert werden. Sobald Gesendet aktiv und ein Betrag angegeben ist, wird die Rechnung automatisch erstellt.",
+    editHint: "Status können direkt, weitere Daten über Bearbeiten geändert werden. Sobald Gesendet aktiv und ein Betrag angegeben ist, wird die Rechnung automatisch erstellt und kann direkt bei den Aktionen heruntergeladen werden.",
     customer: "Name der bestellenden Person",
     personCount: "Personen",
     recipient: "Beschenkte Person",
@@ -111,6 +112,7 @@ const COPY = {
     noInvoice: "Keine Rechnung",
     createInvoice: "Rechnung erstellen",
     creatingInvoice: "Erstellen…",
+    downloadInvoice: "Rechnung herunterladen",
     noMessage: "–",
     paid: "Bezahlt",
     awaitingPayment: "Nicht bezahlt",
@@ -133,7 +135,7 @@ const COPY = {
     searchPlaceholder: "Search by name, email, address or invoice number",
     search: "Search",
     results: "results",
-    editHint: "Update statuses directly or use Edit for the other details. An invoice is created automatically once the order is marked sent and has an amount.",
+    editHint: "Update statuses directly or use Edit for the other details. Once the order is marked sent and has an amount, the invoice is created automatically and can be downloaded directly from the actions.",
     customer: "Customer name",
     personCount: "People",
     recipient: "Recipient name",
@@ -167,6 +169,7 @@ const COPY = {
     noInvoice: "No invoice",
     createInvoice: "Create invoice",
     creatingInvoice: "Creating…",
+    downloadInvoice: "Download invoice",
     noMessage: "–",
     paid: "Paid",
     awaitingPayment: "Not paid",
@@ -396,7 +399,8 @@ export default async function GiftCardOrdersPage({ searchParams }: { searchParam
                           saveError: copy.saveError,
                           deleteError: copy.deleteError,
                           createInvoice: copy.createInvoice,
-                          creatingInvoice: copy.creatingInvoice
+                          creatingInvoice: copy.creatingInvoice,
+                          downloadInvoice: copy.downloadInvoice
                         }}
                       />
                     </td>
