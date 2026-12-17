@@ -17,6 +17,11 @@ import {
 } from "@/lib/download-packages";
 import { DEFAULT_GALLERY_DOWNLOAD_QUALITY, normalizeGalleryDownloadQuality, type GalleryDownloadQuality } from "@/lib/download-quality";
 import { GALLERY_DELIVERY_PAID, galleryDeliveryAllowsDownloads, normalizeGalleryDeliveryMode } from "@/lib/gallery-delivery";
+import {
+  galleryMediaCanUseSingleDownload,
+  galleryMediaDownloadFallbackFilename,
+  publicGalleryMediaDownloadWhere
+} from "@/lib/gallery-media-download";
 import { recordGalleryView } from "@/lib/gallery-view-tracking";
 import { adminGalleryUrl, sendAdminFavoriteListSubmittedEmail } from "@/lib/email";
 import {
@@ -256,16 +261,12 @@ export async function requestGalleryPhotoDownloadAction(
   }
 
   const photo = await prisma.photo.findFirst({
-    where: {
-      id: photoId,
-      galleryId,
-      mediaType: { not: "video" },
-      isClientHidden: false
-    },
+    where: publicGalleryMediaDownloadWhere(galleryId, photoId),
     select: {
       id: true,
       filename: true,
       r2Key: true,
+      mediaType: true,
       deliveryStage: true,
       gallery: {
         select: {
@@ -283,7 +284,7 @@ export async function requestGalleryPhotoDownloadAction(
   });
 
   if (!photo || !photo.r2Key || !photo.gallery.isActive) {
-    return { ok: false, reason: "not_found", message: "Das Foto ist nicht verfügbar." } as const;
+    return { ok: false, reason: "not_found", message: "Die Datei ist nicht verfügbar." } as const;
   }
 
   if (!(await canViewGallery(photo.gallery.slug, photo.gallery.password))) {
@@ -299,6 +300,10 @@ export async function requestGalleryPhotoDownloadAction(
 
   const deliveryMode = normalizeGalleryDeliveryMode(photo.gallery.deliveryMode);
   const paidGallery = deliveryMode === GALLERY_DELIVERY_PAID;
+
+  if (!galleryMediaCanUseSingleDownload(photo.mediaType, paidGallery)) {
+    return { ok: false, reason: "downloads_disabled", message: "Dieses Video ist nicht als Einzeldownload verfügbar." } as const;
+  }
 
   if (!paidGallery && (!photo.gallery.downloadsEnabled || !galleryDeliveryAllowsDownloads(deliveryMode))) {
     return { ok: false, reason: "downloads_disabled", message: "Downloads sind für diese Galerie deaktiviert." } as const;
@@ -349,7 +354,7 @@ export async function requestGalleryPhotoDownloadAction(
     email = submittedEmail;
   }
 
-  const filename = (photo.filename || "photo.jpg").replace(/[\r\n"\\/:*?<>|]/g, "-").slice(0, 240);
+  const filename = (photo.filename || galleryMediaDownloadFallbackFilename(photo.mediaType)).replace(/[\r\n"\\/:*?<>|]/g, "-").slice(0, 240);
   const downloadUrl = await createPresignedPhotoDownloadUrl({
     r2Key: photo.r2Key,
     filename,
