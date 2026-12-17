@@ -14,6 +14,7 @@ import {
   setIrisRetouchTagAction
 } from "@/lib/iris-retouch-actions";
 import { IRIS_FULFILLMENT_MODE } from "@/lib/iris-retouch-auth";
+import { MINI_SESSION_CUSTOMER_BOOKING_WHERE } from "@/lib/mini-sessions";
 import { prisma } from "@/lib/prisma";
 
 export default async function IrisMomentIntegrationPage({
@@ -37,7 +38,7 @@ export default async function IrisMomentIntegrationPage({
         startsAt: true,
         isActive: true,
         fulfillmentMode: true,
-        _count: { select: { bookings: true } }
+        _count: { select: { bookings: { where: MINI_SESSION_CUSTOMER_BOOKING_WHERE } } }
       }
     }),
     prisma.irisMomentDevice.findMany({

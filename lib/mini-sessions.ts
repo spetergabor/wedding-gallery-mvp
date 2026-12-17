@@ -9,6 +9,18 @@ export const MINI_SESSION_BOOKING_SOURCE_CLIENT = "client";
 export const MINI_SESSION_BOOKING_SOURCE_MANUAL = "manual";
 export const MINI_SESSION_BOOKING_SOURCE_BLOCKED = "blocked";
 export const MINI_SESSION_BOOKING_SOURCE_WALK_IN = "walk_in";
+
+// Event totals include past visits and no-shows. The active-only lists use "booked".
+export const MINI_SESSION_CUSTOMER_BOOKING_WHERE = {
+  status: { not: MINI_SESSION_BOOKING_STATUS_CANCELLED },
+  source: { not: MINI_SESSION_BOOKING_SOURCE_BLOCKED }
+} as const;
+
+export function isMiniSessionCustomerBooking(booking: { status: string; source: string }) {
+  return booking.status !== MINI_SESSION_CUSTOMER_BOOKING_WHERE.status.not &&
+    booking.source !== MINI_SESSION_CUSTOMER_BOOKING_WHERE.source.not;
+}
+
 export const MINI_SESSION_BOOKING_MODE_SINGLE_DAY = "single_day";
 export const MINI_SESSION_BOOKING_MODE_RECURRING = "recurring";
 export const MINI_SESSION_THEME_DEFAULT = "default";

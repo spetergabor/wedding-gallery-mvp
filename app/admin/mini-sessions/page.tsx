@@ -42,6 +42,7 @@ import {
   formatMiniSessionDate,
   formatMiniSessionEventSchedule,
   formatMiniSessionTime,
+  isMiniSessionCustomerBooking,
   MINI_SESSION_BOOKING_MODE_RECURRING,
   MINI_SESSION_BOOKING_MODE_SINGLE_DAY,
   formatMiniSessionSlotWithDate,
@@ -750,7 +751,7 @@ export default async function AdminMiniSessionsPage({
             {categoryDefinitions.map((category) => {
               const CategoryIcon = category.icon;
               const bookingCount = category.sessions.reduce(
-                (total, session) => total + session.bookings.filter((booking) => booking.source !== MINI_SESSION_BOOKING_SOURCE_BLOCKED).length,
+                (total, session) => total + session.bookings.filter(isMiniSessionCustomerBooking).length,
                 0
               );
               const activeCount = category.sessions.filter((session) => session.isActive).length;
