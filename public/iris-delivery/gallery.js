@@ -51,8 +51,9 @@
     $("reload").hidden = true;
     $("download").href = current.original;
     $("download").download = current.filename;
-    $("download").textContent = "Original herunterladen · " +
+    const size = current.bytes < 1000000 ? Math.ceil(current.bytes / 1000) + " KB" :
       (current.bytes / 1000000).toLocaleString("de-AT", {maximumFractionDigits: 1}) + " MB";
+    $("download").textContent = "Original herunterladen · " + size;
     let canShare = false;
     try {
       const sample = new File(["x"], current.filename, { type: types[current.filename.split(".").pop()] });

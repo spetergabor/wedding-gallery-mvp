@@ -57,6 +57,7 @@ const documentHTML = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ihre Irisbilder · irismoment</title>
+  <link rel="icon" type="image/png" href="/iris-delivery/logo.png">
   <link rel="stylesheet" href="/iris-delivery/gallery.css">
   <script defer src="/iris-delivery/gallery.js"></script>
 </head>
