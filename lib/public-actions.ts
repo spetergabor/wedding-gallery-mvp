@@ -247,7 +247,6 @@ export async function requestGalleryPhotoDownloadAction(
   galleryId: string,
   photoId: string,
   input: {
-    email?: string;
     purchaseSessionId?: string | null;
     source?: "lightbox" | "purchase_panel";
   } = {}
@@ -343,15 +342,6 @@ export async function requestGalleryPhotoDownloadAction(
 
     email = normalizeEmail(purchase.email);
     purchaseId = purchase.purchaseId;
-  } else if (!email) {
-    const submittedEmail = normalizeEmail(input.email ?? "");
-    if (!submittedEmail) {
-      return { ok: false, reason: "email_required", message: "Bitte gib deine E-Mail-Adresse ein." } as const;
-    }
-    if (!isValidEmail(submittedEmail)) {
-      return { ok: false, reason: "invalid_email", message: "Bitte gib eine gültige E-Mail-Adresse ein." } as const;
-    }
-    email = submittedEmail;
   }
 
   const filename = (photo.filename || galleryMediaDownloadFallbackFilename(photo.mediaType)).replace(/[\r\n"\\/:*?<>|]/g, "-").slice(0, 240);
@@ -364,7 +354,7 @@ export async function requestGalleryPhotoDownloadAction(
   const expiresAt = new Date(now.getTime() + PHOTO_DOWNLOAD_SESSION_MAX_AGE_SECONDS * 1000);
   let nextSessionToken: string | null = null;
 
-  if (!downloadSession) {
+  if (!downloadSession && email) {
     nextSessionToken = randomBytes(32).toString("base64url");
     downloadSession = await prisma.galleryDownloadSession.create({
       data: {
@@ -375,7 +365,7 @@ export async function requestGalleryPhotoDownloadAction(
       },
       select: { id: true, email: true }
     });
-  } else {
+  } else if (downloadSession) {
     await prisma.galleryDownloadSession.update({
       where: { id: downloadSession.id },
       data: { lastSeenAt: now, expiresAt }
@@ -386,7 +376,7 @@ export async function requestGalleryPhotoDownloadAction(
     data: {
       galleryId,
       photoId: photo.id,
-      sessionId: downloadSession.id,
+      sessionId: downloadSession?.id ?? null,
       purchaseId,
       email,
       filename: photo.filename,
@@ -398,7 +388,7 @@ export async function requestGalleryPhotoDownloadAction(
     }
   });
 
-  const cookieToken = nextSessionToken ?? sessionToken;
+  const cookieToken = downloadSession ? nextSessionToken ?? sessionToken : null;
   if (cookieToken) {
     cookieStore.set(cookieName, cookieToken, {
       httpOnly: true,

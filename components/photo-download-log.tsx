@@ -22,7 +22,7 @@ function locationLabel(entry: PhotoDownloadEntry) {
 }
 
 export function PhotoDownloadLog({ downloads }: { downloads: PhotoDownloadEntry[] }) {
-  const uniqueEmails = new Set(downloads.map((download) => download.email)).size;
+  const uniqueEmails = new Set(downloads.map((download) => download.email).filter(Boolean)).size;
   const uniquePhotos = new Set(downloads.map((download) => download.photoId ?? download.filename)).size;
 
   return (
@@ -30,7 +30,7 @@ export function PhotoDownloadLog({ downloads }: { downloads: PhotoDownloadEntry[
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">Egyedi képletöltések</h2>
-          <p className="mt-1 text-sm text-graphite/70">Az egyes fotók letöltésének indítása e-mail-címhez rendelve.</p>
+          <p className="mt-1 text-sm text-graphite/70">Az egyes fotók letöltési naplója. Az e-mail nélküli letöltések is láthatók.</p>
         </div>
         <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-paper text-graphite">
           <Download size={18} />
@@ -55,7 +55,7 @@ export function PhotoDownloadLog({ downloads }: { downloads: PhotoDownloadEntry[
       {downloads.length === 0 ? (
         <div className="mt-5 rounded-md bg-paper px-4 py-3">
           <p className="text-sm font-medium text-ink">Még nincs egyedi képletöltés</p>
-          <p className="mt-1 text-sm text-graphite/70">Az első e-mailhez rendelt képletöltés itt fog megjelenni.</p>
+          <p className="mt-1 text-sm text-graphite/70">Az első egyedi képletöltés itt fog megjelenni.</p>
         </div>
       ) : (
         <div className="mt-5 max-h-96 divide-y divide-ink/10 overflow-auto rounded-md border border-ink/10">
@@ -70,7 +70,7 @@ export function PhotoDownloadLog({ downloads }: { downloads: PhotoDownloadEntry[
                   </p>
                   <p className="mt-1 flex items-center gap-2 break-all text-sm text-graphite/70">
                     <UserRound size={14} className="shrink-0" />
-                    {download.email}
+                    {download.email || "E-mail nélkül"}
                   </p>
                   <p className="mt-1 text-xs text-graphite/55">
                     {sourceLabel(download.source)}{location ? ` · ${location}` : ""}
