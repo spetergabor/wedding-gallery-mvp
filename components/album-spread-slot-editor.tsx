@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { albumPhotoScale } from "@/lib/album-photo-crop";
 import { AlignCenterHorizontal, AlignCenterVertical, LayoutGrid, Magnet, Maximize2, MousePointer2, Move, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import {
@@ -31,6 +32,7 @@ type SpreadItem = {
   height: number;
   cropX: number;
   cropY: number;
+  photoZoom: number;
   photo: FavoritePhoto;
 };
 
@@ -1265,6 +1267,9 @@ export function AlbumSpreadSlotEditor({
     }
 
     const bounds = event.currentTarget.getBoundingClientRect();
+    const image = event.currentTarget.querySelector("img");
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+    const scale = albumPhotoScale(image.naturalWidth, image.naturalHeight, bounds.width, bounds.height, item.photoZoom);
     selectSlot(item.slotIndex);
     cropDragStateRef.current = {
       slotIndex: item.slotIndex,
@@ -1272,8 +1277,8 @@ export function AlbumSpreadSlotEditor({
       startClientY: event.clientY,
       startCropX: clampCropPosition(item.cropX),
       startCropY: clampCropPosition(item.cropY),
-      width: bounds.width,
-      height: bounds.height
+      width: Math.max(0, image.naturalWidth * scale - bounds.width),
+      height: Math.max(0, image.naturalHeight * scale - bounds.height)
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -1286,8 +1291,8 @@ export function AlbumSpreadSlotEditor({
     }
 
     event.preventDefault();
-    const deltaXPercent = ((event.clientX - dragState.startClientX) / Math.max(1, dragState.width)) * 100;
-    const deltaYPercent = ((event.clientY - dragState.startClientY) / Math.max(1, dragState.height)) * 100;
+    const deltaXPercent = dragState.width >= 1 ? ((event.clientX - dragState.startClientX) / dragState.width) * 100 : 0;
+    const deltaYPercent = dragState.height >= 1 ? ((event.clientY - dragState.startClientY) / dragState.height) * 100 : 0;
     const cropX = clampCropPosition(dragState.startCropX - deltaXPercent);
     const cropY = clampCropPosition(dragState.startCropY - deltaYPercent);
 
@@ -1909,6 +1914,7 @@ export function AlbumSpreadSlotEditor({
             const item = draftItems.find((draftItem) => draftItem.slotIndex === slotIndex);
             const isSelected = selectedSlotIndices.includes(slotIndex);
             const isPrimary = slotIndex === selectedSlotIndex;
+            const cropPosition = item ? `${formatCropPosition(item.cropX)}% ${formatCropPosition(item.cropY)}%` : "50% 50%";
             const isDragOver = slotIndex === dragOverSlotIndex;
             const slotFrame = getSlotFrame(slotIndex, item);
             const edgeInsets = getPreviewSlotInsets(slotFrame);
@@ -1978,16 +1984,22 @@ export function AlbumSpreadSlotEditor({
                 tabIndex={0}
                 aria-label={`${slotIndex + 1}. slot kiválasztása`}
               >
-                <Image
-                  src={item.photo.thumbnailUrl || item.photo.imageUrl}
-                  alt={item.photo.filename}
-                  fill
-                  unoptimized
-                  sizes="(min-width: 1280px) 960px, 100vw"
-                  className="object-cover"
-                  draggable={false}
-                  style={{ objectPosition: `${formatCropPosition(item.cropX)}% ${formatCropPosition(item.cropY)}%` }}
-                />
+                <div className="absolute inset-0 overflow-hidden">
+                  <Image
+                    src={item.photo.thumbnailUrl || item.photo.imageUrl}
+                    alt={item.photo.filename}
+                    fill
+                    unoptimized
+                    sizes="(min-width: 1280px) 960px, 100vw"
+                    className="object-cover"
+                    draggable={false}
+                    style={{
+                      objectPosition: cropPosition,
+                      transformOrigin: cropPosition,
+                      transform: `scale(${item.photoZoom})`
+                    }}
+                  />
+                </div>
                 <span className={`absolute left-2 top-2 rounded-md px-2 py-1 text-xs font-semibold ${isSelected ? "bg-ink text-white" : "bg-white/90 text-ink"}`}>
                   {slotIndex + 1}
                 </span>

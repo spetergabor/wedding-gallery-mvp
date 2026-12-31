@@ -14,6 +14,7 @@ import {
 import { requireAdmin } from "@/lib/auth";
 import { createAlbumReviewTitle } from "@/lib/album-review-title";
 import { normalizeAlbumDesignSlotFrames } from "@/lib/album-design-slot-frames";
+import { clampPhotoZoom } from "@/lib/album-photo-crop";
 import { ALBUM_LAYOUT_TEMPLATES, getAlbumLayoutTemplate, pickRandomAlbumLayoutTemplate, type AlbumLayoutTemplate } from "@/lib/album-design-templates";
 import { prisma } from "@/lib/prisma";
 import { GALLERY_MODE_ALBUM_SOURCE, GALLERY_MODE_FULL } from "@/lib/proofing";
@@ -104,13 +105,15 @@ function getOrderedFormStrings(formData: FormData, key: string) {
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
 }
 
-function getOrderedCropPositions(formData: FormData, count: number, keys = { cropX: "slotCropX", cropY: "slotCropY" }) {
-  const cropXValues = getOrderedFormStrings(formData, keys.cropX);
-  const cropYValues = getOrderedFormStrings(formData, keys.cropY);
+function getOrderedCropPositions(formData: FormData, count: number, prefix = "") {
+  const cropXValues = getOrderedFormStrings(formData, prefix + "slotCropX");
+  const cropYValues = getOrderedFormStrings(formData, prefix + "slotCropY");
+  const zoomValues = formData.getAll(prefix + "slotPhotoZoom");
 
   return Array.from({ length: count }, (_, index) => ({
     cropX: clampCropPosition(Number.parseFloat(cropXValues[index] ?? "50")),
-    cropY: clampCropPosition(Number.parseFloat(cropYValues[index] ?? "50"))
+    cropY: clampCropPosition(Number.parseFloat(cropYValues[index] ?? "50")),
+    photoZoom: clampPhotoZoom(Number(zoomValues[index]))
   }));
 }
 
@@ -224,7 +227,9 @@ function shufflePhotoIds(photoIds: string[]) {
   return shuffledPhotoIds;
 }
 
-function createSpreadItems(layout: AlbumLayoutTemplate, photoIds: string[], cropPositions?: Array<{ cropX: number; cropY: number }>) {
+type PhotoCrop = { cropX: number; cropY: number; photoZoom: number };
+
+function createSpreadItems(layout: AlbumLayoutTemplate, photoIds: string[], cropPositions?: PhotoCrop[]) {
   return layout.slots.map((slot, index) => ({
     photoId: photoIds[index],
     slotIndex: index,
@@ -233,7 +238,8 @@ function createSpreadItems(layout: AlbumLayoutTemplate, photoIds: string[], crop
     width: slot.width,
     height: slot.height,
     cropX: cropPositions?.[index]?.cropX ?? 50,
-    cropY: cropPositions?.[index]?.cropY ?? 50
+    cropY: cropPositions?.[index]?.cropY ?? 50,
+    photoZoom: cropPositions?.[index]?.photoZoom ?? 1
   }));
 }
 
@@ -241,7 +247,7 @@ function createSpreadItemsForSlotIndexes(
   layout: AlbumLayoutTemplate,
   photoIds: string[],
   slotIndexes: number[],
-  cropPositions?: Array<{ cropX: number; cropY: number }>,
+  cropPositions?: PhotoCrop[],
   slotFrames?: Array<{ x: number; y: number; width: number; height: number }>
 ) {
   return photoIds
@@ -262,7 +268,8 @@ function createSpreadItemsForSlotIndexes(
         width: frame.width,
         height: frame.height,
         cropX: cropPositions?.[index]?.cropX ?? 50,
-        cropY: cropPositions?.[index]?.cropY ?? 50
+        cropY: cropPositions?.[index]?.cropY ?? 50,
+        photoZoom: cropPositions?.[index]?.photoZoom ?? 1
       };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -1000,7 +1007,8 @@ export async function updateAlbumDesignSpreadLayoutOnlyAction(customerId: string
         select: {
           photoId: true,
           cropX: true,
-          cropY: true
+          cropY: true,
+          photoZoom: true
         }
       }
     }
@@ -1024,7 +1032,7 @@ export async function updateAlbumDesignSpreadLayoutOnlyAction(customerId: string
           layout,
           keptItems.map((item) => item.photoId),
           keptItems.map((_, index) => index),
-          keptItems.map((item) => ({ cropX: item.cropX, cropY: item.cropY }))
+          keptItems
         )
       }
     }
@@ -1122,6 +1130,7 @@ export async function exportAlbumDesignToReviewAction(customerId: string | null,
               height: true,
               cropX: true,
               cropY: true,
+              photoZoom: true,
               photo: {
                 select: {
                   filename: true,
@@ -1358,7 +1367,7 @@ export async function updateAlbumDesignSpreadSlotAction(customerId: string | nul
   if (item) {
     await prisma.albumDesignSpreadItem.update({
       where: { id: item.id },
-      data: { photoId, cropX: 50, cropY: 50 }
+      data: { photoId, cropX: 50, cropY: 50, photoZoom: 1 }
     });
   } else {
     await prisma.albumDesignSpreadItem.create({
@@ -1492,10 +1501,7 @@ async function persistAlbumDesignSpreadDrafts(customerId: string | null, designI
       const parsed = Number.parseInt(value, 10);
       return Number.isFinite(parsed) ? parsed : index;
     });
-    const cropPositions = getOrderedCropPositions(formData, layout.slots.length, {
-      cropX: `spread-${spread.id}-slotCropX`,
-      cropY: `spread-${spread.id}-slotCropY`
-    });
+    const cropPositions = getOrderedCropPositions(formData, layout.slots.length, `spread-${spread.id}-`);
     const slotFrames = getOrderedSlotFrames(formData, layout, slotIndexes, {
       x: `spread-${spread.id}-slotX`,
       y: `spread-${spread.id}-slotY`,

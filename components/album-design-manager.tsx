@@ -126,6 +126,7 @@ type AlbumDesign = {
       height: number;
       cropX: number;
       cropY: number;
+      photoZoom: number;
       photo: FavoritePhoto;
     }>;
   }>;

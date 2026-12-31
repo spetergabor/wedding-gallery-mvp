@@ -1058,6 +1058,7 @@ model AlbumDesignSpreadItem {
   height    Float
   cropX     Float             @default(50)
   cropY     Float             @default(50)
+  photoZoom Float             @default(1)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
   spread    AlbumDesignSpread @relation(fields: [spreadId], references: [id], onDelete: Cascade)

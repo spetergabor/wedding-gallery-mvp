@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as opentype from "opentype.js";
 import sharp from "sharp";
+import { albumPhotoCropRect, clampPhotoZoom } from "@/lib/album-photo-crop";
 import { albumDesignOwnedWhere } from "@/lib/admin-scope";
 import {
   ALBUM_DESIGN_EXPORT_HEIGHT,
@@ -46,6 +47,7 @@ export type AlbumDesignSpreadExportData = {
     height: number;
     cropX: number;
     cropY: number;
+    photoZoom: number;
     photo: {
       filename: string;
       r2Key: string;
@@ -277,6 +279,7 @@ export async function loadAlbumDesignSpreadForExport({
           height: true,
           cropX: true,
           cropY: true,
+          photoZoom: true,
           photo: {
             select: {
               filename: true,
@@ -355,6 +358,7 @@ export async function loadAlbumDesignSpreadDraftForExport({
   const heightValues = getDraftFormStrings(formData, spread.id, "slotHeight", "slotHeight");
   const cropXValues = getDraftFormStrings(formData, spread.id, "slotCropX", "slotCropX");
   const cropYValues = getDraftFormStrings(formData, spread.id, "slotCropY", "slotCropY");
+  const zoomValues = getDraftFormStrings(formData, spread.id, "slotPhotoZoom", "slotPhotoZoom");
   const photoById = await loadValidDesignPhotos(spread.design, photoIds);
 
   if (photoIds.some((photoId) => photoId && !photoById.has(photoId))) {
@@ -380,6 +384,7 @@ export async function loadAlbumDesignSpreadDraftForExport({
         height: clampSizePercent(formNumber(heightValues[index], fallback.height), fallback.height),
         cropX: clampCropPosition(formNumber(cropXValues[index], 50)),
         cropY: clampCropPosition(formNumber(cropYValues[index], 50)),
+        photoZoom: clampPhotoZoom(formNumber(zoomValues[index], 1)),
         photo: {
           filename: photo.filename,
           r2Key: photo.r2Key,
@@ -453,6 +458,7 @@ export async function loadAlbumDesignForExport({
               height: true,
               cropX: true,
               cropY: true,
+              photoZoom: true,
               photo: {
                 select: {
                   filename: true,
@@ -500,6 +506,7 @@ async function renderCroppedPhotoBuffer({
   height,
   cropX,
   cropY,
+  photoZoom,
   jpegQuality,
   mozjpeg
 }: {
@@ -508,6 +515,7 @@ async function renderCroppedPhotoBuffer({
   height: number;
   cropX: number;
   cropY: number;
+  photoZoom: number;
   jpegQuality: number;
   mozjpeg: boolean;
 }) {
@@ -520,6 +528,17 @@ async function renderCroppedPhotoBuffer({
     return sharp(photoBuffer, { failOn: "none" })
       .rotate()
       .resize(width, height, { fit: "cover", position: "centre" })
+      .jpeg({ quality: jpegQuality, mozjpeg })
+      .toBuffer();
+  }
+
+  // Extract first so a zoomed photo never needs a multi-spread-sized intermediate bitmap.
+  if (photoZoom > 1) {
+    const crop = albumPhotoCropRect(sourceWidth, sourceHeight, width, height, photoZoom, clampCropPosition(cropX), clampCropPosition(cropY));
+    return sharp(photoBuffer, { failOn: "none" })
+      .rotate()
+      .extract(crop)
+      .resize(width, height, { fit: "fill" })
       .jpeg({ quality: jpegQuality, mozjpeg })
       .toBuffer();
   }
@@ -683,6 +702,7 @@ export async function renderAlbumDesignSpreadJpeg(spread: AlbumDesignSpreadExpor
         height,
         cropX: item.cropX,
         cropY: item.cropY,
+        photoZoom: item.photoZoom,
         jpegQuality: renderOptions.jpegQuality,
         mozjpeg: renderOptions.mozjpeg
       });

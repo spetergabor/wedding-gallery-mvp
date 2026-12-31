@@ -4,6 +4,7 @@ import Image from "next/image";
 import { AlignCenter, AlignLeft, AlignRight, Download, FlipHorizontal2, GripVertical, Grid3X3, Images, Maximize2, MousePointer2, Plus, Save, Search, Shuffle, Trash2, Type, UploadCloud, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type WheelEvent } from "react";
 import { AlbumSpreadSlotEditor } from "@/components/album-spread-slot-editor";
+import { MAX_PHOTO_ZOOM, clampPhotoZoom } from "@/lib/album-photo-crop";
 import { FormSubmitButton } from "@/components/form-submit-button";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { PhotoUploadForm } from "@/components/photo-upload-form";
@@ -36,6 +37,7 @@ type SpreadItem = {
   height: number;
   cropX: number;
   cropY: number;
+  photoZoom: number;
   photo: FavoritePhoto;
 };
 
@@ -120,7 +122,8 @@ function getItemSignature(items: SpreadItem[]) {
         formatCropPosition(item.width),
         formatCropPosition(item.height),
         formatCropPosition(item.cropX),
-        formatCropPosition(item.cropY)
+        formatCropPosition(item.cropY),
+        item.photoZoom.toFixed(2)
       ].join(":")
     )
     .join("|");
@@ -247,6 +250,7 @@ function SpreadDraftInputs({
           <input type="hidden" name={`spread-${spreadId}-slotHeight`} value={formatCropPosition(item.height)} />
           <input type="hidden" name={`spread-${spreadId}-slotCropX`} value={formatCropPosition(item.cropX)} />
           <input type="hidden" name={`spread-${spreadId}-slotCropY`} value={formatCropPosition(item.cropY)} />
+          <input type="hidden" name={`spread-${spreadId}-slotPhotoZoom`} value={item.photoZoom} />
         </span>
       ))}
       {textItems.map((item) => (
@@ -830,7 +834,8 @@ export function AlbumDesignWorkbench({
                     ...item,
                     photo,
                     cropX: 50,
-                    cropY: 50
+                    cropY: 50,
+                    photoZoom: 1
                   }
                 : item
             )
@@ -845,6 +850,7 @@ export function AlbumDesignWorkbench({
                 height: slot.height,
                 cropX: 50,
                 cropY: 50,
+                photoZoom: 1,
                 photo
               }
             ];
@@ -921,6 +927,17 @@ export function AlbumDesignWorkbench({
             }
           : item;
       })
+    }));
+  }
+
+  function setActivePhotoZoom(zoom: number) {
+    if (!activeSpread || !activeSlotItem) return;
+
+    setDraftItemsBySpread((current) => ({
+      ...current,
+      [activeSpread.id]: (current[activeSpread.id] ?? getOrderedItems(activeSpread)).map((item) =>
+        item.slotIndex === activeSlotIndex ? { ...item, photoZoom: clampPhotoZoom(zoom) } : item
+      )
     }));
   }
 
@@ -1729,7 +1746,7 @@ export function AlbumDesignWorkbench({
             ) : null}
 
             <footer className="shrink-0 border-t border-white/10 bg-graphite px-4 py-3 text-white shadow-[0_-8px_24px_rgba(0,0,0,0.16)]">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-sm font-semibold">
                     <Images size={16} />
@@ -1749,6 +1766,31 @@ export function AlbumDesignWorkbench({
                     ) : null}
                   </p>
                 </div>
+                {activeSlotItem ? (
+                  <div className="flex items-center gap-3 rounded-md border border-white/15 bg-white/10 px-3 py-2">
+                    <label className="flex items-center gap-3 text-sm font-medium">
+                      Kép nagyítása
+                      <input
+                        type="range"
+                        min={100}
+                        max={MAX_PHOTO_ZOOM * 100}
+                        step={1}
+                        value={Math.round(activeSlotItem.photoZoom * 100)}
+                        onChange={(event) => setActivePhotoZoom(event.currentTarget.valueAsNumber / 100)}
+                        className="w-28 cursor-pointer accent-white xl:w-40"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoZoom(1)}
+                      title="Kép nagyításának visszaállítása 100%-ra"
+                      aria-label="Kép nagyításának visszaállítása 100%-ra"
+                      className="w-14 rounded bg-white/10 py-1 text-xs font-medium tabular-nums hover:bg-white/20"
+                    >
+                      {Math.round(activeSlotItem.photoZoom * 100)}%
+                    </button>
+                  </div>
+                ) : null}
                 <div className="grid gap-2 sm:grid-cols-[minmax(220px,360px)_auto]">
                   <div className="relative">
                     <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
