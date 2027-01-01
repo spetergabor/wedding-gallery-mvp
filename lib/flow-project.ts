@@ -69,6 +69,20 @@ export function flowOverview(projects: OverviewProject[], includeTimeline: boole
 
 export type FlowOverview = ReturnType<typeof flowOverview>;
 
+export function filterOverviewGoals(
+  goals: FlowOverview["overviewGoals"],
+  hiddenProjects: ReadonlySet<string>,
+  showCompleted: boolean,
+) {
+  // Keep the project selection independent of whether any of its goals are still open.
+  const selected = hiddenProjects.size ? goals.filter((g) => !hiddenProjects.has(g.project.id)) : goals;
+  return {
+    allProjectsSelected: selected.length === goals.length,
+    hasSelectedProjects: selected.length > 0,
+    visibleGoals: showCompleted ? selected : selected.filter((g) => !g.done),
+  };
+}
+
 // Deadlines are calendar dates. Keep them independent of the viewer's time zone.
 export function parseDeadline(value: string) {
   if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;

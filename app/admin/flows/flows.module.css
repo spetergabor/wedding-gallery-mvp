@@ -290,10 +290,44 @@
 .projectFilters label:hover {
   border-color: var(--tone);
 }
-.projectFilters > span {
+.milestoneFilter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.milestoneFilter button {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 6px;
+}
+.milestoneFilter button:is(:hover, [aria-checked="true"]) {
+  color: #f6f7fc;
+}
+.milestoneFilter button span {
+  width: 34px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #636e83;
+}
+.milestoneFilter button span::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.milestoneFilter [aria-checked="true"] span {
+  background: var(--green);
+}
+.milestoneFilter [aria-checked="true"] span::before {
+  transform: translateX(14px);
+  background: var(--night);
 }
 .filterHint {
   text-align: center;
@@ -1672,6 +1706,12 @@
     height: 42px;
     width: 42px;
   }
+  .milestoneFilter {
+    width: 100%;
+    justify-content: space-between;
+    column-gap: 8px;
+  }
+  .milestoneFilter button,
   .projectFilters label,
   .todayButton,
   .fit {

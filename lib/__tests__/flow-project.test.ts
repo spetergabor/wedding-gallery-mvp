@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { flowOverview, goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
+import { filterOverviewGoals, flowOverview, goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
 
 test("the shared timeline interleaves all milestones and keeps the project identity on shared dates", () => {
   const milestone = (id: string, day: string, done: boolean) => ({
@@ -24,6 +24,27 @@ test("the shared timeline interleaves all milestones and keeps the project ident
   assert.equal(projects[2].total, 0);
   assert.deepEqual(flowOverview(input, false), { projects, overviewGoals: [] });
   assert.deepEqual(flowOverview([], true), { projects: [], overviewGoals: [] });
+});
+
+test("hiding completed milestones keeps open and taskless goals and leaves project selection independent", () => {
+  const milestone = (id: string, day: string, tasks: boolean[]) => ({
+    id, title: "Website", dueDate: new Date(day), phase: 1, tasks: tasks.map((done) => ({ done })),
+  });
+  const { overviewGoals } = flowOverview([
+    { id: "a", title: "Studio", goals: [milestone("done", "2027-01-02", [true, true])] },
+    { id: "b", title: "Portrait", goals: [
+      milestone("partial", "2027-01-02", [true, false]), milestone("empty", "2027-01-05", []),
+    ] },
+  ], true);
+  const filter = (hidden: string[], showCompleted = false) =>
+    filterOverviewGoals(overviewGoals, new Set(hidden), showCompleted);
+  const open = filter([]);
+  assert.equal(open.allProjectsSelected, true);
+  assert.deepEqual(open.visibleGoals.map((g) => g.id), ["partial", "empty"]);
+  assert.deepEqual(filter(["b"]), { visibleGoals: [], hasSelectedProjects: true, allProjectsSelected: false });
+  assert.deepEqual(filter(["b"], true).visibleGoals.map((g) => g.id), ["done"]);
+  assert.equal(filter(["a", "b"]).hasSelectedProjects, false);
+  assert.deepEqual(filter([], true).visibleGoals.map((g) => g.id), ["done", "partial", "empty"]);
 });
 
 test("projects have distinct colours that stay consistent when a newer project is added", () => {

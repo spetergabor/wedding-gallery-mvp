@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type { AdminLanguage } from "@/lib/admin-language";
 import {
+  filterOverviewGoals,
   flowNoteLimit,
   goalComplete,
   monthGrid,
@@ -296,21 +297,24 @@ export function FlowBoard({
   const calendarMode = view === "calendar";
   const displayed = calendarMode && !monthGoals.includes(selected) ? monthGoals[0] : selected;
   const [hiddenProjects, setHiddenProjects] = useState<Set<string>>(() => new Set());
+  const [showCompleted, setShowCompleted] = useState(true);
   const filterKey = project ? null : "spetly:flows:hidden:" + workspace;
   useLayoutEffect(() => {
     if (!filterKey) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem(filterKey) ?? "null");
-      if (Array.isArray(saved) && saved.every((id) => typeof id === "string")) {
-        setHiddenProjects(new Set(saved));
+      // Older tabs saved only the array of hidden project IDs.
+      const ids = Array.isArray(saved) ? saved : saved?.hiddenProjects;
+      if (Array.isArray(ids) && ids.every((id) => typeof id === "string")) {
+        setHiddenProjects(new Set(ids));
+        setShowCompleted(saved.showCompleted !== false);
       }
     } catch {
       // Storage can be disabled. Filtering still works in memory.
     }
   }, [filterKey]);
-  const visibleGoals = hiddenProjects.size
-    ? overviewGoals.filter((g) => !hiddenProjects.has(g.project.id))
-    : overviewGoals;
+  const { visibleGoals, allProjectsSelected, hasSelectedProjects } =
+    filterOverviewGoals(overviewGoals, hiddenProjects, showCompleted);
   const points = project ? goals : visibleGoals;
   const dateRange = points.length
     ? [
@@ -532,15 +536,18 @@ export function FlowBoard({
 
   function projectFilters() {
     const options = projects.filter((p) => p.total > 0);
-    const allVisible = visibleGoals.length === overviewGoals.length;
 
-    function applyFilter(hidden: Set<string>) {
+    function applyFilter(hidden: Set<string>, includeCompleted = showCompleted) {
       setHiddenProjects(hidden);
+      setShowCompleted(includeCompleted);
       setZoom("fit");
       if (!filterKey) return;
       try {
-        if (hidden.size) sessionStorage.setItem(filterKey, JSON.stringify([...hidden]));
-        else sessionStorage.removeItem(filterKey);
+        if (hidden.size || !includeCompleted) {
+          sessionStorage.setItem(filterKey, JSON.stringify({ hiddenProjects: [...hidden], showCompleted: includeCompleted }));
+        } else {
+          sessionStorage.removeItem(filterKey);
+        }
       } catch {
         // Keep the current selection even if this tab cannot store it.
       }
@@ -552,9 +559,9 @@ export function FlowBoard({
           <label>
             <input
               type="checkbox"
-              checked={allVisible}
+              checked={allProjectsSelected}
               ref={(input) => {
-                if (input) input.indeterminate = !allVisible && visibleGoals.length > 0;
+                if (input) input.indeterminate = !allProjectsSelected && hasSelectedProjects;
               }}
               onChange={(event) => applyFilter(new Set(event.target.checked ? [] : options.map((p) => p.id)))}
             />
@@ -576,9 +583,20 @@ export function FlowBoard({
             <span>{title}</span>
           </label>
         ))}
-        <span role="status">
-          {copy.views[1]} · {visibleGoals.length}{!allVisible && "/" + overviewGoals.length}
-        </span>
+        <div className={styles.milestoneFilter}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showCompleted}
+            onClick={() => applyFilter(hiddenProjects, !showCompleted)}
+          >
+            <span aria-hidden="true" />
+            {copy.showCompleted}
+          </button>
+          <span role="status">
+            {copy.views[1]} · {visibleGoals.length}{visibleGoals.length !== overviewGoals.length && "/" + overviewGoals.length}
+          </span>
+        </div>
       </div>
     );
   }
@@ -966,7 +984,9 @@ export function FlowBoard({
         {overviewGoals.length > 0 && showOverviewTimeline && (
           <div className={styles.sky}>
             {projectFilters()}
-            {timelineVisible ? timeline() : <p className={styles.filterHint}>{copy.selectProjects}</p>}
+            {timelineVisible ? timeline() : (
+              <p className={styles.filterHint}>{hasSelectedProjects ? copy.noOpenMilestones : copy.selectProjects}</p>
+            )}
           </div>
         )}
         <ul className={styles.projectGrid}>
