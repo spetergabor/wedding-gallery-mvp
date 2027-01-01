@@ -248,15 +248,58 @@
 .track[data-dense] .caption strong {
   font-size: 13px;
 }
-.overview .phases a {
+.projectFilters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.projectFilters label {
+  --tone: #d7ddea;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
 }
-.overview .phases a:hover {
-  color: white;
-  text-decoration: underline;
+.projectFilters input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  color-scheme: dark;
+  accent-color: var(--tone);
+}
+.projectFilters label:has(input:checked) {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+}
+.projectFilters label:hover {
+  border-color: var(--tone);
+}
+.projectFilters > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.filterHint {
+  text-align: center;
+  padding: 20px 0 36px;
+  color: var(--muted);
+  font-size: 14px;
 }
 .projectGrid {
   display: grid;
@@ -528,10 +571,6 @@
 .timelineTools > span {
   margin-left: auto;
   margin-right: 6px;
-}
-.timelineTools > span > span {
-  margin-right: 18px;
-  white-space: nowrap;
 }
 .zoom,
 .scale {
@@ -1633,6 +1672,7 @@
     height: 42px;
     width: 42px;
   }
+  .projectFilters label,
   .todayButton,
   .fit {
     min-height: 44px;

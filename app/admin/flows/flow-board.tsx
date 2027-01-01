@@ -295,7 +295,23 @@ export function FlowBoard({
   const monthTitle = (m: string) => format(m + "-01", { year: "numeric", month: "long" });
   const calendarMode = view === "calendar";
   const displayed = calendarMode && !monthGoals.includes(selected) ? monthGoals[0] : selected;
-  const points = project ? goals : overviewGoals;
+  const [hiddenProjects, setHiddenProjects] = useState<Set<string>>(() => new Set());
+  const filterKey = project ? null : "spetly:flows:hidden:" + workspace;
+  useLayoutEffect(() => {
+    if (!filterKey) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(filterKey) ?? "null");
+      if (Array.isArray(saved) && saved.every((id) => typeof id === "string")) {
+        setHiddenProjects(new Set(saved));
+      }
+    } catch {
+      // Storage can be disabled. Filtering still works in memory.
+    }
+  }, [filterKey]);
+  const visibleGoals = hiddenProjects.size
+    ? overviewGoals.filter((g) => !hiddenProjects.has(g.project.id))
+    : overviewGoals;
+  const points = project ? goals : visibleGoals;
   const dateRange = points.length
     ? [
         ...new Set([monthTitle(monthKey(points[0].dueDate)), monthTitle(monthKey(points[points.length - 1].dueDate))]),
@@ -311,7 +327,7 @@ export function FlowBoard({
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
   const selectedNode = useRef<HTMLSpanElement>(null);
-  const selectedDate = selected?.dueDate ?? overviewGoals.find((g) => g.id === goalId)?.dueDate;
+  const selectedDate = selected?.dueDate ?? visibleGoals.find((g) => g.id === goalId)?.dueDate;
   const drag = useDeadlineDrag((goal, date) => {
     const form = new FormData();
     form.set("projectId", goal.projectId);
@@ -514,6 +530,59 @@ export function FlowBoard({
     );
   }
 
+  function projectFilters() {
+    const options = projects.filter((p) => p.total > 0);
+    const allVisible = visibleGoals.length === overviewGoals.length;
+
+    function applyFilter(hidden: Set<string>) {
+      setHiddenProjects(hidden);
+      setZoom("fit");
+      if (!filterKey) return;
+      try {
+        if (hidden.size) sessionStorage.setItem(filterKey, JSON.stringify([...hidden]));
+        else sessionStorage.removeItem(filterKey);
+      } catch {
+        // Keep the current selection even if this tab cannot store it.
+      }
+    }
+
+    return (
+      <div className={styles.projectFilters} role="group" aria-label={copy.timelineProjects}>
+        {options.length > 1 && (
+          <label>
+            <input
+              type="checkbox"
+              checked={allVisible}
+              ref={(input) => {
+                if (input) input.indeterminate = !allVisible && visibleGoals.length > 0;
+              }}
+              onChange={(event) => applyFilter(new Set(event.target.checked ? [] : options.map((p) => p.id)))}
+            />
+            {copy.allProjects}
+          </label>
+        )}
+        {options.map(({ id, title, color }) => (
+          <label key={id} style={{ "--tone": color } as React.CSSProperties}>
+            <input
+              type="checkbox"
+              checked={!hiddenProjects.has(id)}
+              onChange={(event) => {
+                const hidden = new Set(hiddenProjects);
+                if (event.target.checked) hidden.delete(id);
+                else hidden.add(id);
+                applyFilter(hidden);
+              }}
+            />
+            <span>{title}</span>
+          </label>
+        ))}
+        <span role="status">
+          {copy.views[1]} · {visibleGoals.length}{!allVisible && "/" + overviewGoals.length}
+        </span>
+      </div>
+    );
+  }
+
   function timeline() {
     const preview = drag.preview;
     const layout = timelineLayout(points, today, timelineWidth, zoom);
@@ -565,13 +634,10 @@ export function FlowBoard({
     }
 
     return (
-      <div className={styles.sky}>
+      <>
         <div className={styles.timelineTools}>
           <strong>{dateRange}</strong>
-          <span>
-            {!project && !preview && <span>{copy.views[1]} · {points.length}</span>}
-            {preview ? copy.drop : copy.drag} ↔
-          </span>
+          <span>{preview ? copy.drop : copy.drag} ↔</span>
           <div className={styles.zoom} role="group" aria-label={copy.zoom}>
             <div className={styles.scale}>
               <button
@@ -641,7 +707,7 @@ export function FlowBoard({
                 }
               }}
             >
-              {overviewGoals.map((g, index) => {
+              {visibleGoals.map((g, index) => {
                 const label = [
                   g.project.title, g.title, format(g.dueDate, { dateStyle: "long" }),
                   g.done ? copy.done : g.dueDate < today ? copy.late : "",
@@ -741,20 +807,17 @@ export function FlowBoard({
             </div>
           )}
         </div>
-        <div className={styles.phases}>
-          {project ? copy.phases.map((name, i) => (
-            <span key={name}>
-              <i className={styles.dot} style={{ background: silkTones[i] }} />
-              {name}
-            </span>
-          )) : projects.filter((p) => p.total > 0).map((p) => (
-            <Link key={p.id} href={projectHref(p.id)} prefetch={false}>
-              <i className={styles.dot} style={{ background: p.color }} />
-              {p.title}
-            </Link>
-          ))}
-        </div>
-      </div>
+        {project && (
+          <div className={styles.phases}>
+            {copy.phases.map((name, i) => (
+              <span key={name}>
+                <i className={styles.dot} style={{ background: silkTones[i] }} />
+                {name}
+              </span>
+            ))}
+          </div>
+        )}
+      </>
     );
   }
 
@@ -900,7 +963,12 @@ export function FlowBoard({
             </button>
           ) : <div>{silk}</div>}
         </div>
-        {timelineVisible && timeline()}
+        {overviewGoals.length > 0 && showOverviewTimeline && (
+          <div className={styles.sky}>
+            {projectFilters()}
+            {timelineVisible ? timeline() : <p className={styles.filterHint}>{copy.selectProjects}</p>}
+          </div>
+        )}
         <ul className={styles.projectGrid}>
           {projects.map(({ id, title, color, completed, total, next }) => (
             <li key={id}>
@@ -1047,7 +1115,9 @@ export function FlowBoard({
               </div>
             ) : (
               <div className={view === "milestones" ? styles.split : styles.stack}>
-                {calendarMode ? calendar() : view === "milestones" ? milestones(goals) : timeline()}
+                {calendarMode ? calendar() : view === "milestones" ? milestones(goals) : (
+                  <div className={styles.sky}>{timeline()}</div>
+                )}
                 {displayed && detail(displayed)}
               </div>
             )}
