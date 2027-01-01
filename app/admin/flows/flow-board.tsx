@@ -311,8 +311,10 @@ export function FlowBoard({
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
   const selectedNode = useRef<HTMLSpanElement>(null);
+  const selectedDate = selected?.dueDate ?? overviewGoals.find((g) => g.id === goalId)?.dueDate;
   const drag = useDeadlineDrag((goal, date) => {
     const form = new FormData();
+    form.set("projectId", goal.projectId);
     form.set("goalId", goal.id);
     form.set("previous", goal.dueDate);
     form.set("date", date);
@@ -354,7 +356,7 @@ export function FlowBoard({
     } else {
       revealTimeline(!goalId || (opening && !initialGoalId));
     }
-  }, [timelineVisible, project?.id, initialGoalId, goalId, selected?.id, selected?.dueDate, timelineWidth, zoom]);
+  }, [timelineVisible, project?.id, initialGoalId, goalId, selected?.id, selectedDate, timelineWidth, zoom]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -380,8 +382,11 @@ export function FlowBoard({
     if (pending) return;
     form.set("op", op);
     form.set("workspace", workspace);
-    if (project && (op !== "project" || editing?.id)) form.set("projectId", project.id);
-    if (displayed && op !== "reschedule" && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
+    // A reschedule always targets the dragged point, independent of the current selection.
+    if (op !== "reschedule") {
+      if (project && (op !== "project" || editing?.id)) form.set("projectId", project.id);
+      if (displayed && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
+    }
     if (task || editing?.op === "task" || editing?.op === "removeTask") form.set("taskId", task?.id ?? editing?.id ?? "");
     if (op === "note" || op === "removeNote") form.set("noteId", editing?.id ?? "");
     if (op === "removePhoto") form.set("photoId", editing?.id ?? "");
@@ -517,10 +522,32 @@ export function FlowBoard({
 
     function nodeProps(index: number, tone: string) {
       const { position, shared, row } = layout.slots[index];
+      const goal = points[index];
+      const owner = "project" in goal ? goal.project : project;
       return {
         className: styles.node,
         "data-shared": shared || undefined,
         style: { "--tone": tone, "--position": position, "--row": row } as React.CSSProperties,
+        onPointerDown(event: React.PointerEvent<HTMLButtonElement | HTMLAnchorElement>) {
+          if (pending || !owner) return;
+          // Touching the caption still allows native page scrolling and tapping through.
+          if (event.pointerType === "touch" && !(event.target as Element).closest(`.${styles.orb}`)) {
+            drag.moved.current = false;
+            return;
+          }
+          drag.start(event, {
+            id: goal.id,
+            title: goal.title,
+            dueDate: goal.dueDate,
+            projectId: owner.id,
+            projectTitle: project ? undefined : owner.title,
+            color: tone,
+          }, timelineRef.current);
+        },
+        onPointerMove: drag.drag,
+        onPointerUp: drag.drop,
+        onLostPointerCapture: drag.cancel,
+        onPointerCancel: drag.cancel,
       };
     }
 
@@ -541,7 +568,10 @@ export function FlowBoard({
       <div className={styles.sky}>
         <div className={styles.timelineTools}>
           <strong>{dateRange}</strong>
-          <span>{project ? (preview ? copy.drop : copy.drag) + " ↔" : copy.views[1] + " · " + points.length}</span>
+          <span>
+            {!project && !preview && <span>{copy.views[1]} · {points.length}</span>}
+            {preview ? copy.drop : copy.drag} ↔
+          </span>
           <div className={styles.zoom} role="group" aria-label={copy.zoom}>
             <div className={styles.scale}>
               <button
@@ -624,12 +654,15 @@ export function FlowBoard({
                     draggable={false}
                     aria-label={label}
                     title={label}
+                    onClick={(event) => {
+                      if (pending || (event.detail && drag.moved.current)) event.preventDefault();
+                    }}
                     {...nodeProps(index, g.project.color)}
                   >
-                    <span className={styles.orb} aria-hidden="true">
+                    <span className={styles.orb} title={copy.drag} aria-hidden="true">
                       {g.done && <Check size={11} strokeWidth={3} />}
                     </span>
-                    <span className={styles.caption}>
+                    <span className={styles.caption} ref={g.id === goalId ? selectedNode : null}>
                       <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
                       <strong>{g.title}</strong>
                       <small>{g.project.title}</small>
@@ -641,17 +674,6 @@ export function FlowBoard({
                 <button
                   key={g.id}
                   type="button"
-                  onPointerDown={(event) => {
-                    if (event.pointerType === "touch" && !(event.target as Element).closest(`.${styles.orb}`)) {
-                      drag.moved.current = false;
-                      return;
-                    }
-                    drag.start(event, g, timelineRef.current);
-                  }}
-                  onPointerMove={drag.drag}
-                  onPointerUp={drag.drop}
-                  onLostPointerCapture={drag.cancel}
-                  onPointerCancel={drag.cancel}
                   onClick={(event) => {
                     if (!event.detail || !drag.moved.current) choose(g.id);
                   }}
@@ -693,9 +715,10 @@ export function FlowBoard({
           {preview && (
             <div
               className={styles.ruler}
-              style={{ "--tone": silkTones[preview.goal.phase], "--x": preview.x + "px" } as React.CSSProperties}
+              style={{ "--tone": preview.goal.color, "--x": preview.x + "px", "--y": preview.y + "px" } as React.CSSProperties}
             >
               <div className={styles.preview}>
+                {preview.goal.projectTitle && <small>{preview.goal.projectTitle}</small>}
                 <strong>{preview.goal.title}</strong>
                 <time dateTime={preview.date}>{format(preview.date, { dateStyle: "long" })}</time>
               </div>
@@ -860,7 +883,7 @@ export function FlowBoard({
     }
 
     return (
-      <section className={styles.overview} aria-labelledby="flow-projects">
+      <section className={styles.overview} aria-labelledby="flow-projects" aria-busy={pending}>
         <div className={styles.overviewTitle}>
           <h2 id="flow-projects">{copy.projects}</h2>
           <span>{projects.length}</span>

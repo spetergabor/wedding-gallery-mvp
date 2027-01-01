@@ -2,10 +2,16 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { shiftDeadline, type FlowGoal } from "@/lib/flow-project";
 
 export const dayWidth = 48;
-type Gesture = { id: number; goal: FlowGoal; start: number; left: number; width: number };
-type Preview = { goal: FlowGoal; date: string; x: number; edge: number; days: number };
+type DeadlineTarget = Pick<FlowGoal, "id" | "title" | "dueDate"> & {
+  projectId: string;
+  projectTitle?: string;
+  color: string;
+};
+type DragEvent = PointerEvent<HTMLButtonElement | HTMLAnchorElement>;
+type Gesture = { id: number; goal: DeadlineTarget; start: number; left: number; width: number; y: number };
+type Preview = { goal: DeadlineTarget; date: string; x: number; y: number; edge: number; days: number };
 
-export function useDeadlineDrag(move: (goal: FlowGoal, date: string) => void) {
+export function useDeadlineDrag(move: (goal: DeadlineTarget, date: string) => void) {
   const gesture = useRef<Gesture | null>(null);
   const moved = useRef(false);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -39,18 +45,20 @@ export function useDeadlineDrag(move: (goal: FlowGoal, date: string) => void) {
     return () => window.clearInterval(timer);
   }, [edge]);
 
-  function start(event: PointerEvent<HTMLButtonElement>, goal: FlowGoal, strip: HTMLDivElement | null) {
+  function start(event: DragEvent, goal: DeadlineTarget, strip: HTMLDivElement | null) {
     if (!event.isPrimary || event.button !== 0 || !strip) return;
     moved.current = false;
-    const { left, width } = strip.getBoundingClientRect();
+    const { left, width, top } = strip.getBoundingClientRect();
+    // On tall timelines keep the date ruler near the grabbed row, below the sticky toolbar.
+    const y = Math.max(196, Math.min(event.clientY, window.innerHeight - 40)) - top;
     event.currentTarget.setPointerCapture(event.pointerId);
-    gesture.current = { id: event.pointerId, goal, start: event.clientX, left, width };
+    gesture.current = { id: event.pointerId, goal, start: event.clientX, left, width, y };
   }
 
-  function drag(event: PointerEvent<HTMLButtonElement>) {
+  function drag(event: DragEvent) {
     const current = gesture.current;
     if (!current || event.pointerId !== current.id) return;
-    const { goal, start, left, width } = current;
+    const { goal, start, left, width, y } = current;
     const dx = event.clientX - start;
     if (!moved.current && Math.abs(dx) < 6) return;
     moved.current = true;
@@ -61,11 +69,11 @@ export function useDeadlineDrag(move: (goal: FlowGoal, date: string) => void) {
     setPreview((previous) => {
       if (previous && previous.days === days && previous.edge === edge) return previous;
       const date = shiftDeadline(previous?.date ?? goal.dueDate, days - (previous?.days ?? 0));
-      return { goal, x, edge, date, days };
+      return { goal, x, y, edge, date, days };
     });
   }
 
-  function drop(event: PointerEvent<HTMLButtonElement>) {
+  function drop(event: DragEvent) {
     if (gesture.current?.id !== event.pointerId) return;
     cancel();
     if (preview && preview.date !== preview.goal.dueDate) move(preview.goal, preview.date);

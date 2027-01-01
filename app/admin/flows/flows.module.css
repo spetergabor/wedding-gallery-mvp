@@ -37,6 +37,16 @@
 .flow > [role="alert"] {
   color: #ff998b;
 }
+.overview ~ [role="alert"] {
+  position: sticky;
+  bottom: 12px;
+  z-index: 3;
+  max-width: fit-content;
+  padding: 10px 16px;
+  background: #291b21;
+  border: 1px solid #ff998b88;
+  border-radius: 8px;
+}
 .toolbar {
   position: sticky;
   top: 0;
@@ -88,7 +98,7 @@
 .flow button:disabled {
   cursor: wait;
 }
-.board[aria-busy="true"] {
+:is(.board, .overview)[aria-busy="true"] {
   pointer-events: none;
   cursor: wait;
 }
@@ -211,11 +221,6 @@
 .overview .node {
   display: grid;
   place-items: center;
-}
-.overview .node :is(.orb, .caption) {
-  pointer-events: auto;
-  touch-action: auto;
-  cursor: pointer;
 }
 .overview .caption small {
   color: var(--tone);
@@ -524,6 +529,10 @@
   margin-left: auto;
   margin-right: 6px;
 }
+.timelineTools > span > span {
+  margin-right: 18px;
+  white-space: nowrap;
+}
 .zoom,
 .scale {
   display: flex;
@@ -700,11 +709,11 @@
   translate: 0 -50%;
 }
 /* Keep the gaps between handles and captions available for panning. */
-.board[aria-busy="false"] .node :is(.orb, .caption) {
+:is(.board, .overview)[aria-busy="false"] .node :is(.orb, .caption) {
   pointer-events: auto;
   cursor: pointer;
 }
-.board[aria-busy="false"] .node .orb {
+:is(.board, .overview)[aria-busy="false"] .node .orb {
   cursor: grab;
 }
 .track .node:focus-visible {
@@ -723,8 +732,17 @@
   overflow: hidden;
   pointer-events: none;
 }
-.timeline:has(.ruler) .node {
+.timeline:has(.ruler) .track .node :is(.orb, .caption) {
   cursor: grabbing;
+}
+.overview .ruler {
+  --ruler-y: clamp(132px, var(--y), 100% - 40px);
+}
+.overview .preview {
+  top: calc(var(--ruler-y) - 120px);
+}
+.overview .ticks {
+  top: var(--ruler-y);
 }
 .preview {
   position: absolute;
@@ -735,11 +753,16 @@
   text-align: center;
   font-size: 14px;
 }
+.preview small,
 .preview strong {
   display: block;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
+}
+.preview small {
+  color: var(--tone);
+  font-weight: 600;
 }
 .preview time {
   display: block;
