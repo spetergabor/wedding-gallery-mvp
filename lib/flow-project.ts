@@ -13,6 +13,14 @@ export function parseDeadline(value: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : null;
 }
 
+export function shiftDeadline(day: string, days: number) {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  if (date.getUTCFullYear() < 1000) return "1000-01-01";
+  if (date.getUTCFullYear() > 9999) return "9999-12-31";
+  return date.toISOString().slice(0, 10);
+}
+
 export function monthGrid(month: string) {
   const first = new Date(month + "-01T00:00:00Z");
   const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();

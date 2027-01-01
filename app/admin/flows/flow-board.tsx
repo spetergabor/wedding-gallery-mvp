@@ -17,10 +17,11 @@ import {
   X,
 } from "lucide-react";
 import type { AdminLanguage } from "@/lib/admin-language";
-import { goalComplete, monthGrid, type FlowGoal, type FlowProject, type FlowTask } from "@/lib/flow-project";
+import { goalComplete, monthGrid, shiftDeadline, type FlowGoal, type FlowProject, type FlowTask } from "@/lib/flow-project";
 import { saveFlow } from "./actions";
 import { flowCopy } from "./copy";
 import styles from "./flows.module.css";
+import { dayWidth, useDeadlineDrag } from "./use-deadline-drag";
 
 type View = "timeline" | "milestones" | "calendar";
 type Editor = "project" | "goal" | "task" | "removeProject" | "removeGoal" | "removeTask";
@@ -221,6 +222,13 @@ export function FlowBoard({
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
   const selectedNode = useRef<HTMLButtonElement>(null);
+  const drag = useDeadlineDrag((goal, date) => {
+    const form = new FormData();
+    form.set("goalId", goal.id);
+    form.set("previous", goal.dueDate);
+    form.set("date", date);
+    send("reschedule", form, undefined, () => choose(goal.id));
+  });
 
   useEffect(() => {
     const strip = timelineRef.current;
@@ -260,12 +268,12 @@ export function FlowBoard({
   function newGoal(day?: string) {
     open({ op: "goal", date: day ?? (calendarMode && currentMonth !== monthKey(today) ? currentMonth + "-01" : today) });
   }
-  function send(op: Editor | "toggle", form: FormData, task?: FlowTask, after?: () => void) {
+  function send(op: Editor | "toggle" | "reschedule", form: FormData, task?: FlowTask, after?: () => void) {
     if (pending) return;
     form.set("op", op);
     form.set("workspace", workspace);
     if (project && (op !== "project" || editing?.id)) form.set("projectId", project.id);
-    if (displayed && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
+    if (displayed && op !== "reschedule" && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
     if (task || editing?.op === "task" || editing?.op === "removeTask") form.set("taskId", task?.id ?? editing?.id ?? "");
     if (op === "toggle" && task) form.set("done", String(!task.done));
     setError("");
@@ -377,39 +385,84 @@ export function FlowBoard({
   }
 
   function timeline() {
+    const preview = drag.preview;
     return (
       <div className={styles.sky}>
         <div className={styles.row}>
           <strong>{dateRange}</strong>
-          <span>{copy.date} →</span>
+          <span>{preview ? copy.drop : copy.drag} ↔</span>
         </div>
-        <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
-          <div className={styles.track}>
-            {goals.map((g, i) => (
-              <button
-                key={g.id}
-                ref={g === displayed ? selectedNode : null}
-                type="button"
-                onClick={() => choose(g.id)}
-                aria-pressed={g === displayed}
-                className={styles.node}
-                style={
-                  {
-                    "--tone": phases[g.phase],
-                    "--diameter": diameters[i % diameters.length] + "px",
-                  } as React.CSSProperties
-                }
-              >
-                <span className={styles.cloud} />
-                <span className={styles.orb}>{goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : ""}</span>
-                <span className={styles.caption}>
-                  <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
-                  <strong>{g.title}</strong>
-                  <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
-                </span>
-              </button>
-            ))}
+        <div className={styles.timeline}>
+          <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
+            <div className={styles.track}>
+              {goals.map((g, i) => (
+                <button
+                  key={g.id}
+                  ref={g === displayed ? selectedNode : null}
+                  type="button"
+                  onPointerDown={(event) => {
+                    if (event.pointerType === "touch" && !(event.target as Element).closest(`.${styles.orb}`)) {
+                      drag.moved.current = false;
+                      return;
+                    }
+                    drag.start(event, g, timelineRef.current);
+                  }}
+                  onPointerMove={drag.drag}
+                  onPointerUp={drag.drop}
+                  onLostPointerCapture={drag.cancel}
+                  onPointerCancel={drag.cancel}
+                  onClick={(event) => {
+                    if (!event.detail || !drag.moved.current) choose(g.id);
+                  }}
+                  aria-pressed={g === displayed}
+                  className={styles.node}
+                  style={
+                    {
+                      "--tone": phases[g.phase],
+                      "--diameter": diameters[i % diameters.length] + "px",
+                    } as React.CSSProperties
+                  }
+                >
+                  <span className={styles.cloud} />
+                  <span className={styles.orb} title={copy.drag}>
+                    {goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : "↔"}
+                  </span>
+                  <span className={styles.caption}>
+                    <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
+                    <strong>{g.title}</strong>
+                    <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
+          {preview && (
+            <div
+              className={styles.ruler}
+              style={{ "--tone": phases[preview.goal.phase], "--x": preview.x + "px" } as React.CSSProperties}
+            >
+              <div className={styles.preview}>
+                <strong>{preview.goal.title}</strong>
+                <time dateTime={preview.date}>{format(preview.date, { dateStyle: "long" })}</time>
+              </div>
+              <div className={styles.ticks}>
+                {Array.from({ length: 25 }, (_, i) => {
+                  const day = shiftDeadline(preview.date, i - 12);
+                  return (
+                    <span
+                      key={i}
+                      style={{ width: dayWidth }}
+                      aria-current={i === 12 ? "date" : undefined}
+                      hidden={i !== 12 && day === preview.date}
+                    >
+                      {format(day, { weekday: "short" })}
+                      <strong>{Number(day.slice(-2))}</strong>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
         <div className={styles.phases}>
           {copy.phases.map((name, i) => (

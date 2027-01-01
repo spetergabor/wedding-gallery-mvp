@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalComplete, monthGrid, parseDeadline } from "../flow-project";
+import { goalComplete, monthGrid, parseDeadline, shiftDeadline } from "../flow-project";
 
 test("only the last check closes a goal, reopening a task or adding a step reopens the goal", () => {
   const goal = {
@@ -27,6 +27,14 @@ test("date-only deadlines reject invalid days and keep the submitted day around 
   for (const date of ["2028-02-29", "2027-03-28", "2027-10-31"]) {
     assert.equal(parseDeadline(date)?.toISOString().slice(0, 10), date);
   }
+});
+
+test("timeline moves by calendar days across month, DST and year boundaries within the editor range", () => {
+  assert.equal(shiftDeadline("2028-03-01", -1), "2028-02-29");
+  assert.equal(shiftDeadline("2027-03-27", 2), "2027-03-29");
+  assert.equal(shiftDeadline("2027-12-31", 1), "2028-01-01");
+  assert.equal(shiftDeadline("1000-01-01", -4), "1000-01-01");
+  assert.equal(shiftDeadline("9999-12-31", 4), "9999-12-31");
 });
 
 test("monthly calendar starts on Monday, includes leap days and wraps full weeks", () => {

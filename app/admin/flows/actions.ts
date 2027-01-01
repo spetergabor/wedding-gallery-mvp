@@ -64,6 +64,14 @@ export async function saveFlow(form: FormData) {
       }
       break;
     }
+    case "reschedule": {
+      const dueDate = parseDeadline(field(form, "date"));
+      const previous = parseDeadline(field(form, "previous"));
+      if (!goalId || !dueDate || !previous) return invalid;
+      const updated = await prisma.flowGoal.updateMany({ where: { ...goal, dueDate: previous }, data: { dueDate } });
+      if (!updated.count) return changed;
+      break;
+    }
     case "task":
       if (!title || title.length > 180) return invalid;
       if (taskId) {
