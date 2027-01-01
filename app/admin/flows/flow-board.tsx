@@ -269,20 +269,25 @@ export function FlowBoard({
     send("reschedule", form, undefined, () => choose(goal.id));
   });
 
+  function revealTimeline(centerToday: boolean) {
+    const strip = timelineRef.current;
+    const node = centerToday ? todayRef.current : selectedNode.current;
+    if (!strip || !node) return;
+
+    const viewport = strip.getBoundingClientRect();
+    const target = node.getBoundingClientRect();
+    if (centerToday || target.left < viewport.left + 12 || target.right > viewport.right - 12) {
+      strip.scrollLeft += target.left + target.width / 2 - viewport.left - viewport.width / 2;
+    }
+  }
+
   useLayoutEffect(() => {
     const strip = timelineRef.current;
     const opening = openTimeline.current !== project?.id;
     openTimeline.current = strip ? project?.id : undefined;
-    const node = opening ? todayRef.current : selectedNode.current;
-    if (!strip || !node) return;
+    if (!strip) return;
 
-    const reveal = () => {
-      const viewport = strip.getBoundingClientRect();
-      const goal = node.getBoundingClientRect();
-      if (opening || goal.left < viewport.left + 12 || goal.right > viewport.right - 12) {
-        strip.scrollLeft += goal.left + goal.width / 2 - viewport.left - viewport.width / 2;
-      }
-    };
+    const reveal = () => revealTimeline(opening);
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(strip);
@@ -433,6 +438,10 @@ export function FlowBoard({
         <div className={styles.row}>
           <strong>{dateRange}</strong>
           <span>{preview ? copy.drop : copy.drag} ↔</span>
+          <button type="button" className={styles.todayButton} onClick={() => revealTimeline(true)}>
+            <CalendarDays size={15} aria-hidden="true" />
+            {copy.today}
+          </button>
         </div>
         <div className={styles.timeline}>
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>

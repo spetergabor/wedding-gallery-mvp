@@ -225,8 +225,25 @@
 }
 .sky .row {
   color: var(--muted);
-  min-height: 32px;
-  gap: 6px;
+  gap: 6px 16px;
+}
+.sky .row span {
+  margin-left: auto;
+}
+.todayButton {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #ffe1a366;
+  border-radius: 7px;
+  color: #ffe1a3;
+  background: #ffe1a311;
+  font-size: 13px;
+  font-weight: 600;
+}
+.todayButton:hover,
+.todayButton:focus-visible {
+  background: #ffe1a3;
+  color: var(--night);
 }
 .sky .row strong {
   font-size: 16px;
@@ -869,6 +886,18 @@
   }
   .sky {
     padding: 14px 16px 0;
+  }
+  .sky .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .sky .row span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-left: 0;
+  }
+  .todayButton {
+    min-height: 44px;
   }
   .timeline {
     margin-inline: -16px;
