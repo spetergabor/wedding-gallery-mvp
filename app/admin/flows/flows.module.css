@@ -283,6 +283,12 @@
   padding-inline: var(--gutter);
   display: flex;
   height: var(--track-height);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.track:active {
+  cursor: grabbing;
 }
 .track:before {
   content: "";
@@ -327,9 +333,12 @@
   min-width: 0;
   height: 100%;
   color: inherit;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
+  pointer-events: none;
+  cursor: inherit;
+}
+/* The goal buttons fill the track height. Keep the gaps available for panning. */
+.board[aria-busy="false"] .node :is(.orb, .caption) {
+  pointer-events: auto;
 }
 .track .node:focus-visible {
   outline: 0;

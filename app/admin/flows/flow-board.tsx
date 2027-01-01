@@ -258,6 +258,7 @@ export function FlowBoard({
       ].join(" – ")
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
+  const panStart = useRef({ x: 0, scrollLeft: 0 });
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
   const selectedNode = useRef<HTMLSpanElement>(null);
@@ -445,7 +446,23 @@ export function FlowBoard({
         </div>
         <div className={styles.timeline}>
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
-            <div className={styles.track}>
+            <div
+              className={styles.track}
+              onPointerDown={(event) => {
+                const strip = timelineRef.current;
+                if (event.target !== event.currentTarget || event.pointerType !== "mouse" || event.button !== 0) return;
+                if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                panStart.current = { x: event.clientX, scrollLeft: strip.scrollLeft };
+              }}
+              onPointerMove={(event) => {
+                const strip = timelineRef.current;
+                if (strip && event.pointerType === "mouse" && event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  strip.scrollLeft = panStart.current.scrollLeft + panStart.current.x - event.clientX;
+                }
+              }}
+            >
               {goals.map((g) => (
                 <button
                   key={g.id}
