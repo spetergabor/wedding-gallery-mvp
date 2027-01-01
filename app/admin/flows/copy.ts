@@ -14,7 +14,7 @@ export const flowCopy = {
     confirm: "Biztosan törlöd?", cascade: "A hozzá tartozó összes adatot is törlöd.", view: "Nézet",
     invalid: "Ellenőrizd a nevet, a dátumot és a feladatokat. Legfeljebb 100 feladatot adhatsz meg, soronként 180 karakterrel.",
     changed: "A munkaterület vagy az adat megváltozott. Frissítsd az oldalt.", failure: "A mentés sikertelen. Próbáld újra.",
-    monthGoals: "A hónap céljai", more: "További célok", earlier: "Korábbi célok", later: "Későbbi célok"
+    monthGoals: "A hónap céljai", more: "További célok"
   },
   de: {
     title: "Abläufe", project: "Projekt", goals: "Ziele", tasks: "Aufgaben", date: "Fällig am",
@@ -31,7 +31,7 @@ export const flowCopy = {
     confirm: "Wirklich löschen?", cascade: "Alle zugehörigen Daten werden ebenfalls gelöscht.", view: "Ansicht",
     invalid: "Bitte Titel, Datum und Aufgaben prüfen. Maximal 100 Aufgaben mit je 180 Zeichen.",
     changed: "Daten oder Arbeitsbereich geändert. Bitte neu laden.", failure: "Speichern fehlgeschlagen. Bitte erneut versuchen.",
-    monthGoals: "Monatsziele", more: "Weitere Ziele", earlier: "Frühere Ziele", later: "Spätere Ziele"
+    monthGoals: "Monatsziele", more: "Weitere Ziele"
   },
   en: {
     title: "Workflows", project: "Project", goals: "Goals", tasks: "Tasks", date: "Due date",
@@ -48,6 +48,6 @@ export const flowCopy = {
     confirm: "Delete this item?", cascade: "All associated data will also be deleted.", view: "View",
     invalid: "Check the name, date and tasks. Enter up to 100 tasks of up to 180 characters each.",
     changed: "The workspace or record changed. Reload the page.", failure: "Save failed. Please try again.",
-    monthGoals: "Goals this month", more: "More goals", earlier: "Earlier goals", later: "Later goals"
+    monthGoals: "Goals this month", more: "More goals"
   }
 };

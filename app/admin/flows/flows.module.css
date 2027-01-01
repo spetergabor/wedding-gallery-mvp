@@ -230,19 +230,19 @@
   font-weight: 550;
   color: white;
 }
-.sky .icon {
-  color: white;
-  background: #ffffff16;
-}
-.sky .icon:hover {
-  background: #ffffff2b;
-}
-.sky .icon:disabled {
-  cursor: default;
-  opacity: 0.38;
+.scroller {
+  margin: 0 -24px 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #9babdf #101733;
+  scrollbar-width: thin;
 }
 .track {
   position: relative;
+  min-width: 100%;
+  width: max-content;
+  padding-inline: 24px;
+  overflow: clip;
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -252,7 +252,7 @@
 .track:before {
   content: "";
   position: absolute;
-  inset: calc(50% - 17px) -30px auto;
+  inset: calc(50% - 17px) 0 auto;
   height: 34px;
   background: #101733;
   z-index: 1;
@@ -261,13 +261,13 @@
 .track .node {
   position: relative;
   min-width: 0;
-  width: 14.25%;
+  flex: 0 0 clamp(126px, 13cqw, 170px);
   height: 240px;
   color: white;
 }
 .cloud {
   position: absolute;
-  width: min(var(--diameter), 18cqw);
+  width: min(var(--diameter), max(138px, 18cqw));
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--tone);
@@ -701,51 +701,8 @@
   .sky {
     padding: 14px 16px;
   }
-  .track {
-    flex-direction: column;
-    min-height: 0;
-    padding: 12px 0;
-  }
-  .track:before {
-    inset: 0 auto 0 17px;
-    width: 20px;
-    height: auto;
-  }
-  .track .node {
-    width: 100%;
-    height: auto;
-    min-height: 54px;
-    padding: 0 0 0 15px;
-    justify-content: flex-start;
-    gap: 20px;
-  }
-  .cloud {
-    width: 46px;
-    left: 4px;
-    opacity: 0.65;
-  }
-  .caption {
-    position: static;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    justify-content: space-between;
-    text-align: left;
-    width: auto;
-    flex: 1;
-  }
-  .caption time {
-    width: 46px;
-    flex: none;
-  }
-  .caption strong {
-    flex: 1;
-    font-size: 14px;
-    display: block;
-    min-width: 0;
-  }
-  .caption small {
-    flex: none;
+  .scroller {
+    margin-inline: -16px;
   }
   .phases {
     justify-content: flex-start;

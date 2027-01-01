@@ -31,6 +31,7 @@ const views = [
   { id: "calendar", icon: CalendarDays },
 ] as const;
 const phases = ["#f26776", "#557df4", "#26c4ae", "#cec9ff"];
+const diameters = [104, 128, 112, 162, 100, 124, 96];
 const monthKey = (date: string) => date.slice(0, 7);
 const count = (goal: FlowGoal) => goal.tasks.filter((task) => task.done).length;
 const ratio = (goal: FlowGoal) => `${count(goal)}/${goal.tasks.length}`;
@@ -213,13 +214,31 @@ export function FlowBoard({
   const monthTitle = (m: string) => format(m + "-01", { year: "numeric", month: "long" });
   const calendarMode = view === "calendar";
   const displayed = calendarMode && !monthGoals.includes(selected) ? monthGoals[0] : selected;
-  const page = Math.max(0, Math.floor(goals.indexOf(selected) / 7));
-  const visible = goals.slice(page * 7, page * 7 + 7);
-  const dateRange = visible.length
+  const dateRange = goals.length
     ? [
-        ...new Set([monthTitle(monthKey(visible[0].dueDate)), monthTitle(monthKey(visible[visible.length - 1].dueDate))]),
+        ...new Set([monthTitle(monthKey(goals[0].dueDate)), monthTitle(monthKey(goals[goals.length - 1].dueDate))]),
       ].join(" – ")
     : "";
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const selectedNode = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const strip = timelineRef.current;
+    const node = selectedNode.current;
+    if (!strip || !node) return;
+
+    const reveal = () => {
+      const viewport = strip.getBoundingClientRect();
+      const goal = node.getBoundingClientRect();
+      if (goal.left < viewport.left + 24 || goal.right > viewport.right - 24) {
+        strip.scrollLeft += goal.left + goal.width / 2 - viewport.left - viewport.width / 2;
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [view, selected?.id, selected?.dueDate]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -362,56 +381,35 @@ export function FlowBoard({
       <div className={styles.sky}>
         <div className={styles.row}>
           <strong>{dateRange}</strong>
-          {goals.length > 7 ? (
-            <div className={styles.row}>
-              <button
-                type="button"
-                className={styles.icon}
-                disabled={!page}
-                aria-label={copy.earlier}
-                onClick={() => choose(goals[page * 7 - 1].id)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              {page + 1} / {Math.ceil(goals.length / 7)}
-              <button
-                type="button"
-                className={styles.icon}
-                disabled={(page + 1) * 7 >= goals.length}
-                aria-label={copy.later}
-                onClick={() => choose(goals[(page + 1) * 7].id)}
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          ) : (
-            <span>{copy.date} →</span>
-          )}
+          <span>{copy.date} →</span>
         </div>
-        <div className={styles.track}>
-          {visible.map((g, i) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => choose(g.id)}
-              aria-pressed={g === displayed}
-              className={styles.node}
-              style={
-                {
-                  "--tone": phases[g.phase],
-                  "--diameter": [104, 128, 112, 162, 100, 124, 96][i] + "px",
-                } as React.CSSProperties
-              }
-            >
-              <span className={styles.cloud} />
-              <span className={styles.orb}>{goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : ""}</span>
-              <span className={styles.caption}>
-                <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
-                <strong>{g.title}</strong>
-                <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
-              </span>
-            </button>
-          ))}
+        <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
+          <div className={styles.track}>
+            {goals.map((g, i) => (
+              <button
+                key={g.id}
+                ref={g === displayed ? selectedNode : null}
+                type="button"
+                onClick={() => choose(g.id)}
+                aria-pressed={g === displayed}
+                className={styles.node}
+                style={
+                  {
+                    "--tone": phases[g.phase],
+                    "--diameter": diameters[i % diameters.length] + "px",
+                  } as React.CSSProperties
+                }
+              >
+                <span className={styles.cloud} />
+                <span className={styles.orb}>{goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : ""}</span>
+                <span className={styles.caption}>
+                  <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
+                  <strong>{g.title}</strong>
+                  <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
         <div className={styles.phases}>
           {copy.phases.map((name, i) => (
