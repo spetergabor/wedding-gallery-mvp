@@ -594,8 +594,34 @@ model FlowGoal {
   createdAt DateTime    @default(now())
   project   FlowProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     FlowTask[]
+  notes     FlowNote[]
+  photos    FlowPhoto[]
 
   @@index([projectId, dueDate])
+}
+
+model FlowNote {
+  id        String   @id @default(cuid())
+  goalId    String
+  body      String
+  createdAt DateTime @default(now())
+  goal      FlowGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+}
+
+model FlowPhoto {
+  id             String   @id @default(cuid())
+  goalId         String
+  filename       String
+  r2Key          String
+  thumbnailR2Key String
+  encryptionKey  String
+  fileSize       Int
+  createdAt      DateTime @default(now())
+  goal           FlowGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
 }
 
 model FlowTask {

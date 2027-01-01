@@ -8,8 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDashed,
+  Images,
   ListChecks,
   Milestone,
+  NotebookPen,
   Pencil,
   Plus,
   Trash2,
@@ -18,6 +20,7 @@ import {
 } from "lucide-react";
 import type { AdminLanguage } from "@/lib/admin-language";
 import {
+  flowNoteLimit,
   goalComplete,
   monthGrid,
   shiftDeadline,
@@ -28,11 +31,13 @@ import {
 } from "@/lib/flow-project";
 import { saveFlow } from "./actions";
 import { flowCopy } from "./copy";
+import { FlowMaterials } from "./flow-materials";
 import styles from "./flows.module.css";
 import { dayWidth, useDeadlineDrag } from "./use-deadline-drag";
 
 type View = "timeline" | "milestones" | "calendar";
-type Editor = "project" | "goal" | "task" | "removeProject" | "removeGoal" | "removeTask";
+type RemoveAction = "removeProject" | "removeGoal" | "removeTask" | "removeNote" | "removePhoto";
+type Editor = "project" | "goal" | "task" | "note" | RemoveAction;
 type Editing = { op: Editor; id?: string; title?: string; date?: string };
 const views = [
   { id: "timeline", icon: Waypoints },
@@ -101,7 +106,7 @@ function FlowDialog({
   goal?: FlowGoal;
   copy: typeof flowCopy.hu;
   close: () => void;
-  submit: (form: FormData, remove?: boolean) => void;
+  submit: (form: FormData, remove?: RemoveAction) => void;
   pending: boolean;
   error: string;
 }) {
@@ -109,21 +114,18 @@ function FlowDialog({
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    dialog.querySelector<HTMLTextAreaElement>("textarea[name=body]")?.focus();
     return () => dialog.close();
   }, []);
   const { op, id } = editing;
-  const removing = op.startsWith("remove");
-  const heading = removing
-    ? copy.confirm
-    : op === "project"
-      ? id
-        ? copy.rename
-        : copy.addProject
-      : op === "goal"
-        ? id
-          ? copy.edit
-          : copy.addGoal
-        : copy.edit;
+  const editors: Partial<Record<Editor, { heading: string; remove: RemoveAction }>> = {
+    project: { heading: id ? copy.rename : copy.addProject, remove: "removeProject" },
+    goal: { heading: id ? copy.edit : copy.addGoal, remove: "removeGoal" },
+    task: { heading: copy.edit, remove: "removeTask" },
+    note: { heading: id ? copy.editNote : copy.addNote, remove: "removeNote" },
+  };
+  const editor = editors[op];
+  const removing = !editor;
 
   return (
     <dialog
@@ -142,16 +144,37 @@ function FlowDialog({
         }}
       >
         <div className={styles.row}>
-          <h2 id="flow-heading">{heading}</h2>
+          <h2 id="flow-heading">{editor?.heading ?? copy.confirm}</h2>
           <button type="button" className={styles.icon} onClick={close} disabled={pending} aria-label={copy.cancel}>
             <X size={18} />
           </button>
         </div>
         {removing ? (
           <div>
-            <strong>{editing.title}</strong>
-            {op !== "removeTask" && <p>{copy.cascade}</p>}
+            <strong>{op === "removeNote" && editing.title && editing.title.length > 180
+              ? editing.title.slice(0, 180) + "…"
+              : editing.title}</strong>
+            {(op === "removeGoal" || op === "removeProject") && <p>{copy.cascade}</p>}
           </div>
+        ) : op === "note" ? (
+          <label>
+            {copy.note}
+            <textarea
+              name="body"
+              rows={7}
+              autoFocus
+              required
+              maxLength={flowNoteLimit}
+              defaultValue={editing.title}
+              placeholder={copy.noteHint}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+          </label>
         ) : (
           <>
             <label>
@@ -196,8 +219,8 @@ function FlowDialog({
         )}
         {error && <p role="alert">{error}</p>}
         <div className={styles.buttons}>
-          {id && !removing && (
-            <button type="button" disabled={pending} className={styles.remove} onClick={() => submit(new FormData(), true)}>
+          {id && editor && (
+            <button type="button" disabled={pending} className={styles.remove} onClick={() => submit(new FormData(), editor.remove)}>
               <Trash2 size={15} />
               {copy.remove}
             </button>
@@ -322,6 +345,8 @@ export function FlowBoard({
     if (project && (op !== "project" || editing?.id)) form.set("projectId", project.id);
     if (displayed && op !== "reschedule" && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
     if (task || editing?.op === "task" || editing?.op === "removeTask") form.set("taskId", task?.id ?? editing?.id ?? "");
+    if (op === "note" || op === "removeNote") form.set("noteId", editing?.id ?? "");
+    if (op === "removePhoto") form.set("photoId", editing?.id ?? "");
     if (op === "toggle" && task) form.set("done", String(!task.done));
     setError("");
     startTransition(async () => {
@@ -427,6 +452,18 @@ export function FlowBoard({
             <button disabled={pending}>{copy.add}</button>
           </form>
         </div>
+        {project && (
+          <FlowMaterials
+            goal={g}
+            workspace={workspace}
+            projectId={project.id}
+            copy={copy}
+            pending={pending}
+            startTransition={startTransition}
+            editNote={(note) => open({ op: "note", id: note?.id, title: note?.body })}
+            removePhoto={(photo) => open({ op: "removePhoto", id: photo.id, title: photo.filename })}
+          />
+        )}
       </div>
     );
   }
@@ -587,6 +624,12 @@ export function FlowBoard({
               <strong>{g.title}</strong>
               <small>
                 {copy.phases[g.phase]} · {ratio(g)} · {status(g)}
+                {g.notes.length > 0 && (
+                  <span className={styles.materialCount}><NotebookPen size={12} aria-label={copy.notes} /> {g.notes.length}</span>
+                )}
+                {g.photos.length > 0 && (
+                  <span className={styles.materialCount}><Images size={12} aria-label={copy.photos} /> {g.photos.length}</span>
+                )}
               </small>
             </span>
           </button>
@@ -780,8 +823,7 @@ export function FlowBoard({
           close={() => open(null)}
           submit={(form, remove) => {
             if (remove) {
-              const op = editing.op === "project" ? "removeProject" : editing.op === "goal" ? "removeGoal" : "removeTask";
-              open({ ...editing, op });
+              open({ ...editing, op: remove });
             } else {
               send(editing.op, form);
             }

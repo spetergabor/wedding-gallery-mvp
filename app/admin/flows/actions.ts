@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { ownerAdminId } from "@/lib/admin-scope";
-import { parseDeadline } from "@/lib/flow-project";
+import { flowNoteLimit, flowUploadLimit, normalizeFlowNote, parseDeadline } from "@/lib/flow-project";
+import { prepareFlowPhoto, removeFlowObjects, storeFlowPhoto } from "@/lib/flow-photos";
 import { prisma } from "@/lib/prisma";
 
 function field(form: FormData, key: string) {
@@ -96,14 +97,70 @@ export async function saveFlow(form: FormData) {
       if (!removed.count) return changed;
       break;
     }
-    case "removeGoal": {
-      const removed = await prisma.flowGoal.deleteMany({ where: goal });
+    case "note": {
+      const body = normalizeFlowNote(field(form, "body"));
+      if (!body) return { error: "invalidNote" } as const;
+      const id = field(form, "noteId");
+      if (id) {
+        const updated = await prisma.flowNote.updateMany({ where: { id, goal }, data: { body } });
+        if (!updated.count) return changed;
+      } else {
+        await prisma.flowNote.create({ data: { body, goal: { connect: goal } } });
+      }
+      break;
+    }
+    case "removeNote": {
+      const removed = await prisma.flowNote.deleteMany({ where: { id: field(form, "noteId"), goal } });
       if (!removed.count) return changed;
       break;
     }
+    case "upload": {
+      const file = form.get("file");
+      const invalidFile = { error: "invalidFile" } as const;
+      if (!(file instanceof File) || !file.size || file.size > flowUploadLimit) return invalidFile;
+      if (!(await prisma.flowGoal.findFirst({ where: goal, select: { id: true } }))) return changed;
+
+      if (/\.(txt|md)$/i.test(file.name)) {
+        if (file.size > flowNoteLimit * 4) return invalidFile;
+        const body = await file.arrayBuffer()
+          .then((bytes) => normalizeFlowNote(new TextDecoder("utf-8", { fatal: true }).decode(bytes)))
+          .catch(() => null);
+        if (!body) return invalidFile;
+        await prisma.flowNote.create({ data: { body, goal: { connect: goal } } });
+      } else {
+        const images = await prepareFlowPhoto(file).catch(() => null);
+        if (!images) return invalidFile;
+        const stored = await storeFlowPhoto(images);
+        try {
+          await prisma.flowPhoto.create({
+            data: { ...stored, filename: file.name.slice(0, 255), goal: { connect: goal } },
+            select: { id: true },
+          });
+        } catch (error) {
+          await removeFlowObjects([stored]);
+          throw error;
+        }
+      }
+      // The client refreshes once after the whole batch, including partial successes.
+      return { createdId } as const;
+    }
+    case "removePhoto":
+    case "removeGoal":
     case "removeProject": {
-      const removed = await prisma.flowProject.deleteMany({ where: project });
+      const photo = { id: field(form, "photoId"), goal };
+      const [objects, removed] = await prisma.$transaction([
+        prisma.flowPhoto.findMany({
+          where: op === "removeProject" ? { goal: { project } } : op === "removeGoal" ? { goal } : photo,
+          select: { r2Key: true, thumbnailR2Key: true },
+        }),
+        op === "removeProject"
+          ? prisma.flowProject.deleteMany({ where: project })
+          : op === "removeGoal"
+            ? prisma.flowGoal.deleteMany({ where: goal })
+            : prisma.flowPhoto.deleteMany({ where: photo }),
+      ]);
       if (!removed.count) return changed;
+      await removeFlowObjects(objects);
       break;
     }
     default:

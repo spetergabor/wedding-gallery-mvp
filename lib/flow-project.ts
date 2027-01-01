@@ -1,6 +1,25 @@
 export type FlowTask = { id: string; title: string; done: boolean };
-export type FlowGoal = { id: string; title: string; dueDate: string; phase: number; tasks: FlowTask[] };
+export type FlowNote = { id: string; body: string };
+export type FlowPhoto = { id: string; filename: string };
+export type FlowGoal = {
+  id: string;
+  title: string;
+  dueDate: string;
+  phase: number;
+  tasks: FlowTask[];
+  notes: FlowNote[];
+  photos: FlowPhoto[];
+};
 export type FlowProject = { id: string; title: string; goals: FlowGoal[] };
+
+export const flowNoteLimit = 10000;
+export const flowUploadLimit = 4_000_000;
+export const flowImageEdge = 2048;
+
+export function normalizeFlowNote(value: string) {
+  const body = value.trim().replace(/\r\n?/g, "\n");
+  return body && body.length <= flowNoteLimit && !body.includes("\0") ? body : null;
+}
 
 export function goalComplete(goal: Pick<FlowGoal, "tasks">) {
   return goal.tasks.length > 0 && goal.tasks.every((task) => task.done);

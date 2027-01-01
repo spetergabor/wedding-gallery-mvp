@@ -102,6 +102,17 @@ export async function getAdminStorageUsageRows(): Promise<NormalizedAdminStorage
       JOIN "CustomerPortalImage" cp ON cp."customerId" = c."id"
       WHERE cp."r2Key" IS NOT NULL
       GROUP BY c."adminId"
+
+      UNION ALL
+
+      SELECT
+        fp."adminId" AS "adminId",
+        COALESCE(SUM(ph."fileSize"), 0)::bigint AS "storageBytes",
+        0::bigint AS "photoCount"
+      FROM "FlowProject" fp
+      JOIN "FlowGoal" fg ON fg."projectId" = fp."id"
+      JOIN "FlowPhoto" ph ON ph."goalId" = fg."id"
+      GROUP BY fp."adminId"
     )
     SELECT
       "adminId",

@@ -25,6 +25,14 @@ export default async function FlowsPage() {
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
             select: { id: true, title: true, done: true },
           },
+          notes: {
+            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+            select: { id: true, body: true },
+          },
+          photos: {
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: { id: true, filename: true },
+          },
         },
       },
     },

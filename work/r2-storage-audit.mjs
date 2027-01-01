@@ -156,6 +156,7 @@ async function listR2Objects(client, bucket) {
 async function collectDatabaseReferences() {
   const [
     photos,
+    flowPhotos,
     downloadPackages,
     albumReviewSpreads,
     albumDesignExports,
@@ -169,6 +170,9 @@ async function collectDatabaseReferences() {
         thumbnailUrl: true,
         previewUrl: true
       }
+    }),
+    prisma.flowPhoto.findMany({
+      select: { r2Key: true, thumbnailR2Key: true }
     }),
     prisma.galleryDownloadPackage.findMany({
       select: {
@@ -224,6 +228,11 @@ async function collectDatabaseReferences() {
     add(photo.r2Key);
     add(getPublicR2Key(photo.thumbnailUrl));
     add(getPublicR2Key(photo.previewUrl));
+  }
+
+  for (const photo of flowPhotos) {
+    add(photo.r2Key);
+    add(photo.thumbnailR2Key);
   }
 
   for (const spread of albumReviewSpreads) {
