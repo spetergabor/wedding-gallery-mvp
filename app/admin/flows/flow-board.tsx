@@ -66,8 +66,9 @@ function moveMonth(month: string, offset: number) {
   return d.toISOString().slice(0, 7);
 }
 
+const silkThreads = 34;
 const silk = (
-  <svg className={styles.silk} aria-hidden="true" viewBox="0 0 736 304" preserveAspectRatio="none">
+  <svg className={styles.silk} aria-hidden="true" viewBox="0 -152 736 304" preserveAspectRatio="none">
     <defs>
       <linearGradient id="silk-thread">
         <stop stopColor="#fc9577" />
@@ -78,16 +79,20 @@ const silk = (
         <stop offset="1" stopColor="#bd92ff" />
       </linearGradient>
     </defs>
-    {Array.from({ length: 34 }, (_, i) => {
-      const y = i - 16.5;
+    {Array.from({ length: silkThreads }, (_, i) => {
+      // Only the handles spread out. Every thread crosses y=0 at the same
+      // anchors, with mirrored Bézier handles for a smooth change of side.
+      const t = i / (silkThreads - 1);
       return (
         <path
           key={i}
-          d={`M-10 ${150 + y * 0.32} C110 ${108 - y * 1.6} 152 ${210 + y * 2.7} 305 ${151 - y * 0.5}
-            S490 ${121 - y * 2.3} 592 ${152 + y * 0.8} S685 ${166 - y * 1.2} 746 149`}
+          d={`M0 0 C32 ${-8 - 6 * t} 68 ${-8 - 13 * t} 104 0
+            S220 ${3 + 47 * t} 280 0
+            S490 ${-4 - 114 * t} 570 0
+            S692 ${4 + 8 * t} 736 0`}
           stroke="url(#silk-thread)"
           strokeWidth=".76"
-          opacity={0.25 + 0.55 * Math.abs(y) / 17}
+          opacity={0.25 + 0.55 * Math.abs(2 * t - 1)}
           fill="none"
         />
       );

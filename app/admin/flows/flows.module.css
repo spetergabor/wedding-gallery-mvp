@@ -631,6 +631,7 @@
   content: "";
   position: absolute;
   inset: 50% 0 auto;
+  transform: translateY(-50%);
   height: 1px;
   background: linear-gradient(90deg, transparent, #a3b2cc99 8% 93%, transparent);
   pointer-events: none;
