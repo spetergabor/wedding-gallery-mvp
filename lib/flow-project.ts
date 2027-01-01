@@ -160,6 +160,39 @@ export function timelineLayout(goals: Pick<FlowGoal, "dueDate">[], today: string
   };
 }
 
+// The viewport can be shorter than a stack of milestones. Keep enough room
+// for each label on the track and let the viewport scroll in that case.
+export function timelineHeight(
+  layout: Pick<ReturnType<typeof timelineLayout>, "compact" | "extraRows">,
+  overview: boolean,
+  narrow: boolean,
+  requested: number | null,
+) {
+  const rows = layout.extraRows;
+  const regularStep = 136;
+  // Two lines of title, date and project name need clearance from the next 44px handle.
+  const denseStep = 112;
+  const compactStep = narrow ? 58 : 80;
+  const regularHeight = 304 + 2 * rows * regularStep;
+  const denseHeight = 264 + 2 * rows * denseStep;
+  const compactMin = (narrow ? 150 : 184) + 2 * rows * compactStep;
+  const compactHeight = Math.max(252, compactMin + (narrow ? 0 : 12));
+  const stacked = overview && (layout.compact || rows > 0);
+  const automatic = stacked ? denseHeight : layout.compact ? compactHeight : regularHeight;
+  const min = overview ? 216 : 184;
+  const max = Math.max(960, automatic);
+  const height = Math.min(max, Math.max(min, requested ?? automatic));
+
+  const compact = !overview && (layout.compact || height < denseHeight);
+  const dense = !compact && (stacked || height < regularHeight);
+  const short = dense && height < denseHeight;
+  const step = compact ? compactStep : dense ? denseStep : regularStep;
+  const required = compact ? compactMin : short ? denseHeight - 48 : dense ? denseHeight : regularHeight;
+  // Spread additional space across the stems and rows without moving dates.
+  const stretch = Math.max(0, height - (compact ? compactHeight : required)) / (2 * rows + 3);
+  return { height, min, max, compact, dense, short, trackHeight: Math.max(height, required), step: step + stretch, stretch };
+}
+
 export function monthGrid(month: string) {
   const first = new Date(month + "-01T00:00:00Z");
   const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();

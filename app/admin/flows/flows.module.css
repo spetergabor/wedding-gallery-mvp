@@ -234,12 +234,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 /* Keep the project name visible even when several dates share the same column. */
-.track[data-dense] {
-  --row-step: 104px;
-  height: calc(264px + 2 * var(--extra-rows) * var(--row-step));
-}
 .track[data-dense] .node {
-  --offset: 28px;
+  --offset: calc(28px + var(--stretch));
   --stem: 14px;
 }
 .track[data-dense] .caption {
@@ -247,6 +243,12 @@
 }
 .track[data-dense] .caption strong {
   font-size: 13px;
+}
+.track[data-short] .node {
+  --stem: 7px;
+}
+.track[data-short] .caption strong {
+  -webkit-line-clamp: 1;
 }
 .projectFilters {
   display: flex;
@@ -674,6 +676,55 @@
   position: relative;
   margin: 0 -24px;
 }
+.heightBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+  color: var(--muted);
+}
+.heightBar::before,
+.heightBar::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #2b303d;
+}
+.heightBar button,
+.heightBar [role="separator"] {
+  min-height: 32px;
+  border-radius: 6px;
+}
+.heightBar button {
+  width: 32px;
+}
+.heightBar button:disabled {
+  cursor: default;
+  opacity: .4;
+}
+.heightBar [role="separator"] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 8px;
+  background: #191e29;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.heightBar [role="separator"] span {
+  color: #e6eaf4;
+  font-variant-numeric: tabular-nums;
+}
+.heightBar [role="separator"]:focus-visible {
+  outline: 2px solid #577fef;
+}
+.heightBar button:enabled:hover,
+.heightBar [role="separator"]:is(:hover, :active) {
+  background: #30384a;
+  color: #73ebd9;
+}
 .silk {
   position: absolute;
   inset: 50% 0 auto;
@@ -686,22 +737,23 @@
 }
 .scroller {
   position: relative;
-  overflow-x: auto;
+  overflow: auto;
   mask-image: linear-gradient(90deg, transparent, black 16px, black calc(100% - 16px), transparent);
   overscroll-behavior-x: contain;
   scrollbar-color: #68728b var(--night);
   scrollbar-width: thin;
 }
 .track {
-  --row-step: 136px;
   position: relative;
   isolation: isolate;
   min-width: 100%;
   width: calc(2 * var(--gutter) + var(--span));
-  height: calc(304px + 2 * var(--extra-rows) * var(--row-step));
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
+}
+.track .silk {
+  height: min(100%, 212px + var(--stretch));
 }
 .track:active {
   cursor: grabbing;
@@ -760,7 +812,7 @@
 .track .node {
   --side: -1;
   --offset: 0px;
-  --stem: 48px;
+  --stem: calc(48px + var(--stretch));
   position: absolute;
   top: calc(50% + var(--side) * (var(--offset) + var(--row) * var(--row-step)));
   transform: translate(-50%, -50%);
@@ -774,7 +826,7 @@
   --side: 1;
 }
 .node[data-shared] {
-  --offset: 28px;
+  --offset: calc(28px + var(--stretch));
   --stem: 26px;
 }
 .todayMarker[data-shared] span {
@@ -798,6 +850,7 @@
   border-radius: 4px;
 }
 .ruler {
+  --ruler-y: clamp(110px, var(--y), 100% - 40px);
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -814,12 +867,9 @@
 .overview .preview {
   top: calc(var(--ruler-y) - 120px);
 }
-.overview .ticks {
-  top: var(--ruler-y);
-}
 .preview {
   position: absolute;
-  top: 20px;
+  top: calc(var(--ruler-y) - 96px);
   left: clamp(110px, var(--x), 100% - 110px);
   transform: translateX(-50%);
   width: min(212px, 100%);
@@ -851,7 +901,7 @@
   left: var(--x);
   display: flex;
   width: max-content;
-  top: 50%;
+  top: var(--ruler-y);
   transform: translate(-50%, -50%);
 }
 .ticks span {
@@ -994,13 +1044,16 @@
 }
 /* Dense dates share a line with their handles and task counts. */
 .track[data-compact] {
-  --row-step: 80px;
   --title-offset: 33px;
-  min-height: 252px;
-  height: calc(196px + 2 * var(--extra-rows) * var(--row-step));
+}
+.track[data-compact][data-narrow] {
+  --title-offset: 23px;
+}
+.track[data-compact][data-narrow] .caption strong {
+  -webkit-line-clamp: 1;
 }
 .track[data-compact] .node {
-  --offset: 32px;
+  --offset: calc(32px + var(--stretch));
 }
 .track[data-compact] .node::before,
 .track[data-compact] .caption::after {
@@ -1038,8 +1091,7 @@
   outline: 0;
 }
 .phases {
-  border-top: 1px solid #2b303d;
-  padding-block: 16px;
+  padding-block: 4px 14px;
   justify-content: center;
   gap: 8px 24px;
   color: var(--muted);
@@ -1723,13 +1775,15 @@
   .timeline {
     margin-inline: -16px;
   }
-  .track[data-compact] {
-    --row-step: 58px;
-    --title-offset: 23px;
-    height: calc(150px + 2 * var(--extra-rows) * var(--row-step));
+  .heightBar {
+    gap: 0;
   }
-  .track[data-compact] .caption strong {
-    -webkit-line-clamp: 1;
+  .heightBar button,
+  .heightBar [role="separator"] {
+    min-height: 44px;
+  }
+  .heightBar button {
+    width: 40px;
   }
   .phases {
     gap: 8px 10px;

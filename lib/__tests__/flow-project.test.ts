@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterOverviewGoals, flowOverview, goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
+import { filterOverviewGoals, flowOverview, goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineHeight, timelineLayout } from "../flow-project";
 
 test("the shared timeline interleaves all milestones and keeps the project identity on shared dates", () => {
   const milestone = (id: string, day: string, done: boolean) => ({
@@ -191,6 +191,49 @@ test("short projects can still be enlarged and single-date projects stay centred
   assert.equal(single.zoomOut, null);
   assert.equal(single.spanWidth + 2 * single.gutter, 360);
   assert.equal(single.slots[0].position, 0.5);
+});
+
+test("resizing a timeline keeps single rows visible and allows returning to automatic height", () => {
+  const layout = { compact: false, extraRows: 0 };
+  const project = (height: number | null) => timelineHeight(layout, false, false, height);
+  const automatic = project(null);
+  assert.equal(automatic.height, 304);
+  assert.equal(automatic.stretch, 0);
+  assert.equal(project(424).height, 424);
+  assert.ok(project(424).stretch > 0);
+  assert.equal(project(10000).height, automatic.max);
+  assert.equal(project(280).dense, true);
+  const small = project(0);
+  assert.equal(small.height, 184);
+  assert.equal(small.trackHeight, small.height);
+  assert.equal(small.compact, true);
+  assert.deepEqual(project(null), automatic);
+  const overview = timelineHeight(layout, true, false, 0);
+  assert.equal(overview.height, 216);
+  assert.equal(overview.short, true);
+  assert.equal(overview.trackHeight, overview.height);
+});
+
+test("short timelines preserve stacked rows in a scrollable track and automatic sizing fits every row", () => {
+  const layout = { compact: true, extraRows: 2 };
+  const overview = timelineHeight(layout, true, false, 230);
+  assert.equal(overview.height, 230);
+  assert.ok(overview.trackHeight > overview.height);
+  assert.equal(overview.compact, false);
+  assert.equal(overview.dense, true);
+  const desktop = timelineHeight(layout, false, false, 200);
+  const mobile = timelineHeight(layout, false, true, 200);
+  assert.equal(mobile.height, desktop.height);
+  assert.ok(mobile.step < desktop.step);
+  assert.ok(mobile.trackHeight > mobile.height && mobile.trackHeight < desktop.trackHeight);
+  for (const [shared, narrow, height] of [[true, false, 712], [false, false, 516], [false, true, 382]] as const) {
+    const automatic = timelineHeight(layout, shared, narrow, null);
+    assert.equal(automatic.height, height);
+    assert.equal(automatic.trackHeight, height);
+    assert.equal(automatic.stretch, 0);
+  }
+  const manyRows = timelineHeight({ compact: true, extraRows: 8 }, true, false, null);
+  assert.ok(manyRows.height > 960 && manyRows.height <= manyRows.max);
 });
 
 test("monthly calendar starts on Monday, includes leap days and wraps full weeks", () => {

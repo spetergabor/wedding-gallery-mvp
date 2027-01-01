@@ -31,6 +31,7 @@ import {
   goalComplete,
   monthGrid,
   shiftDeadline,
+  timelineHeight,
   timelineLayout,
   type FlowGoal,
   type FlowOverview,
@@ -42,6 +43,7 @@ import { saveFlow } from "./actions";
 import { flowCopy } from "./copy";
 import { FlowMaterials } from "./flow-materials";
 import styles from "./flows.module.css";
+import { TimelineResizer, useTimelineHeight } from "./timeline-resizer";
 import { dayWidth, useDeadlineDrag } from "./use-deadline-drag";
 
 type View = "timeline" | "milestones" | "calendar";
@@ -327,7 +329,11 @@ export function FlowBoard({
   const [showOverviewTimeline, setShowOverviewTimeline] = useState(true);
   const zoomScroll = useRef<number | null>(null);
   const timelineVisible = points.length > 0 && (project ? view === "timeline" : showOverviewTimeline);
-  const panStart = useRef({ x: 0, scrollLeft: 0 });
+  const heightControl = useTimelineHeight(workspace, project?.id);
+  const layout = timelineLayout(timelineVisible ? points : [], today, timelineWidth, zoom);
+  const narrow = timelineWidth <= 740;
+  const size = timelineHeight(layout, !project, narrow, heightControl.height);
+  const panStart = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
   const selectedNode = useRef<HTMLSpanElement>(null);
@@ -351,6 +357,7 @@ export function FlowBoard({
     if (centerToday || target.left < viewport.left + 12 || target.right > viewport.right - 12) {
       strip.scrollLeft += target.left + target.width / 2 - viewport.left - viewport.width / 2;
     }
+    if (centerToday) strip.scrollTop = (strip.scrollHeight - strip.clientHeight) / 2;
   }
 
   useLayoutEffect(() => {
@@ -377,6 +384,19 @@ export function FlowBoard({
       revealTimeline(!goalId || (opening && !initialGoalId));
     }
   }, [timelineVisible, project?.id, initialGoalId, goalId, selected?.id, selectedDate, timelineWidth, zoom]);
+
+  useLayoutEffect(() => {
+    const strip = timelineRef.current;
+    if (!strip || strip.scrollHeight <= strip.clientHeight) return;
+    // Keep stacked rows reachable, even when the user makes the viewport very short.
+    strip.scrollTop = (strip.scrollHeight - strip.clientHeight) / 2;
+    const target = selectedNode.current?.getBoundingClientRect();
+    if (!target || !goalId) return;
+    const viewport = strip.getBoundingClientRect();
+    if (target.top < viewport.top || target.bottom > viewport.bottom) {
+      strip.scrollTop += target.top + target.height / 2 - viewport.top - viewport.height / 2;
+    }
+  }, [timelineVisible, size.height, size.trackHeight, goalId, selectedDate, zoom]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -603,8 +623,7 @@ export function FlowBoard({
 
   function timeline() {
     const preview = drag.preview;
-    const layout = timelineLayout(points, today, timelineWidth, zoom);
-    const dense = !project && (layout.compact || layout.extraRows > 0);
+    const { compact, dense } = size;
     const percent = layout.scale < 0.01 ? "<1%" : Math.round(layout.scale * 100) + "%";
 
     function nodeProps(index: number, tone: string) {
@@ -696,32 +715,44 @@ export function FlowBoard({
           </button>
         </div>
         <div className={styles.timeline}>
-          <div ref={timelineRef} className={styles.scroller} role="group" aria-label={project ? copy.views[0] : copy.sharedTimeline}>
+          <div
+            ref={timelineRef}
+            id="flow-timeline"
+            className={styles.scroller}
+            role="group"
+            aria-label={project ? copy.views[0] : copy.sharedTimeline}
+            style={size.trackHeight > size.height ? { height: size.height } : undefined}
+          >
             <div
               className={styles.track}
-              data-compact={(project && layout.compact) || undefined}
+              data-compact={compact || undefined}
+              data-narrow={narrow || undefined}
               data-dense={dense || undefined}
-              data-fitted={layout.zoomOut === null || undefined}
+              data-short={size.short || undefined}
+              data-fitted={(layout.zoomOut === null && size.trackHeight === size.height) || undefined}
               style={
                 {
                   "--gutter": layout.gutter + "px",
                   "--span": layout.spanWidth + "px",
                   "--caption-width": layout.captionWidth + "px",
-                  "--extra-rows": layout.extraRows,
+                  height: size.trackHeight,
+                  "--row-step": size.step + "px",
+                  "--stretch": size.stretch + "px",
                 } as React.CSSProperties
               }
               onPointerDown={(event) => {
                 const strip = timelineRef.current;
                 if (event.target !== event.currentTarget || event.pointerType !== "mouse" || event.button !== 0) return;
-                if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+                if (!strip || (strip.scrollWidth <= strip.clientWidth && strip.scrollHeight <= strip.clientHeight)) return;
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
-                panStart.current = { x: event.clientX, scrollLeft: strip.scrollLeft };
+                panStart.current = { x: event.clientX, y: event.clientY, scrollLeft: strip.scrollLeft, scrollTop: strip.scrollTop };
               }}
               onPointerMove={(event) => {
                 const strip = timelineRef.current;
                 if (strip && event.pointerType === "mouse" && event.currentTarget.hasPointerCapture(event.pointerId)) {
                   strip.scrollLeft = panStart.current.scrollLeft + panStart.current.x - event.clientX;
+                  strip.scrollTop = panStart.current.scrollTop + panStart.current.y - event.clientY;
                 }
               }}
             >
@@ -763,21 +794,21 @@ export function FlowBoard({
                   }}
                   aria-pressed={g === displayed}
                   {...nodeProps(index, silkTones[g.phase])}
-                  title={layout.compact ? [g.title, format(g.dueDate, { dateStyle: "long" }), status(g)].join(" · ") : undefined}
+                  title={compact ? [g.title, format(g.dueDate, { dateStyle: "long" }), status(g)].join(" · ") : undefined}
                 >
                   <span className={styles.orb} title={copy.drag} aria-hidden="true">
                     {goalComplete(g) && <Check size={11} strokeWidth={3} />}
                   </span>
                   <span className={styles.caption} ref={g === displayed ? selectedNode : null}>
                     <time dateTime={g.dueDate}>
-                      {layout.compact
+                      {compact
                         ? format(g.dueDate, { month: "2-digit", day: "2-digit" }).replace(/\s/g, "")
                         : format(g.dueDate)}
                     </time>
                     <strong>{g.title}</strong>
                     <small>
-                      {!layout.compact && goalComplete(g) ? copy.done : ratio(g)}
-                      {!layout.compact && status(g) === copy.late && " · " + copy.late}
+                      {!compact && goalComplete(g) ? copy.done : ratio(g)}
+                      {!compact && status(g) === copy.late && " · " + copy.late}
                     </small>
                   </span>
                 </button>
@@ -789,7 +820,7 @@ export function FlowBoard({
                 dateTime={today}
                 aria-current="date"
                 data-edge={layout.edge}
-                data-shared={dense || layout.sharedToday || undefined}
+                data-shared={dense || compact || layout.sharedToday || undefined}
                 style={{ "--position": layout.today } as React.CSSProperties}
               >
                 <span>{copy.today} · {format(today, { dateStyle: "medium" })}</span>
@@ -825,6 +856,7 @@ export function FlowBoard({
             </div>
           )}
         </div>
+        <TimelineResizer size={size} control={heightControl} copy={copy} />
         {project && (
           <div className={styles.phases}>
             {copy.phases.map((name, i) => (
