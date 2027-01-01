@@ -43,7 +43,6 @@ function moveMonth(month: string, offset: number) {
   return d.toISOString().slice(0, 7);
 }
 
-// The threads stay behind the scrollable goals, independent of the number of dates.
 const silk = (
   <svg className={styles.silk} aria-hidden="true" viewBox="0 0 736 304" preserveAspectRatio="none">
     <defs>
@@ -423,7 +422,6 @@ export function FlowBoard({
           <span>{preview ? copy.drop : copy.drag} ↔</span>
         </div>
         <div className={styles.timeline}>
-          {silk}
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
             <div className={styles.track}>
               {goals.map((g) => (
@@ -460,6 +458,7 @@ export function FlowBoard({
                   </span>
                 </button>
               ))}
+              {silk}
             </div>
           </div>
           {preview && (
