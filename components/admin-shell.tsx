@@ -39,7 +39,7 @@ function workspaceDisplayName(admin: AdminSession, copy: AdminShellCopy) {
   return admin.isTeamWorkspace ? admin.teamOwnerName ?? copy.teamWorkspace : admin.name;
 }
 
-function WorkspaceStatusBanner({ admin, copy }: { admin: AdminSession | null; copy: AdminShellCopy }) {
+export function WorkspaceStatusBanner({ admin, copy }: { admin: AdminSession | null; copy: AdminShellCopy }) {
   if (!admin?.isTeamMember) {
     return null;
   }

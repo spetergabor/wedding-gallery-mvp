@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   CalendarDays,
@@ -242,12 +243,15 @@ export function FlowBoard({
   language,
   today,
   workspace,
+  workspaceBanner,
 }: {
   projects: FlowProject[];
   language: AdminLanguage;
   today: string;
   workspace: string;
+  workspaceBanner: React.ReactNode;
 }) {
+  const router = useRouter();
   const copy = flowCopy[language];
   const [view, setView] = useState<View>("timeline");
   const [projectId, setProjectId] = useState("");
@@ -712,17 +716,28 @@ export function FlowBoard({
   }
 
   return (
-    <div className={styles.flow}>
-      <div className={styles.row}>
-        <div className={styles.cap}>
+    <main className={styles.flow}>
+      <header className={styles.toolbar}>
+        <h1 className={styles.cap}>
           <Milestone size={15} />
           {copy.title}
-        </div>
+        </h1>
         <button type="button" className={styles.link} onClick={() => open({ op: "project" })}>
           <Plus size={15} />
           {copy.addProject}
         </button>
-      </div>
+        <button
+          type="button"
+          className={styles.exit}
+          aria-label={copy.exit}
+          title={copy.exit}
+          disabled={pending}
+          onClick={() => router.replace("/admin/dashboard")}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </header>
+      {workspaceBanner}
       {!project ? (
         <div className={styles.empty}>
           <Waypoints size={30} />
@@ -776,23 +791,23 @@ export function FlowBoard({
               <Plus size={16} />
               {copy.addGoal}
             </button>
-          </div>
-          <div className={styles.tabs} role="group" aria-label={copy.view}>
-            {views.map(({ id, icon: Icon }, i) => (
-              <button
-                type="button"
-                key={id}
-                disabled={pending}
-                aria-pressed={view === id}
-                onClick={() => {
-                  setView(id);
-                  choose(displayed?.id ?? selected?.id ?? "");
-                }}
-              >
-                <Icon size={16} />
-                {copy.views[i]}
-              </button>
-            ))}
+            <div className={styles.tabs} role="group" aria-label={copy.view}>
+              {views.map(({ id, icon: Icon }, i) => (
+                <button
+                  type="button"
+                  key={id}
+                  disabled={pending}
+                  aria-pressed={view === id}
+                  onClick={() => {
+                    setView(id);
+                    choose(displayed?.id ?? selected?.id ?? "");
+                  }}
+                >
+                  <Icon size={16} />
+                  {copy.views[i]}
+                </button>
+              ))}
+            </div>
           </div>
           <div className={styles.board} aria-busy={pending}>
             {!goals.length && !calendarMode ? (
@@ -806,7 +821,7 @@ export function FlowBoard({
                 </button>
               </div>
             ) : (
-              <div className={view === "milestones" ? styles.split : undefined}>
+              <div className={view === "milestones" ? styles.split : styles.stack}>
                 {calendarMode ? calendar() : view === "milestones" ? milestones(goals) : timeline()}
                 {displayed && detail(displayed)}
               </div>
@@ -832,6 +847,6 @@ export function FlowBoard({
           error={error}
         />
       )}
-    </div>
+    </main>
   );
 }

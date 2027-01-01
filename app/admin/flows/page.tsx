@@ -1,7 +1,7 @@
-import { AdminShell } from "@/components/admin-shell";
+import { WorkspaceStatusBanner } from "@/components/admin-shell";
 import { requireAdmin } from "@/lib/auth";
 import { adminOwnedWhere, ownerAdminId } from "@/lib/admin-scope";
-import { getAdminLanguage } from "@/lib/admin-language";
+import { ADMIN_SHELL_COPY, getAdminLanguage } from "@/lib/admin-language";
 import { APP_TIME_ZONE } from "@/lib/date-format";
 import { prisma } from "@/lib/prisma";
 import { FlowBoard } from "./flow-board";
@@ -39,17 +39,16 @@ export default async function FlowsPage() {
   });
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: APP_TIME_ZONE }).format(new Date());
   return (
-    <AdminShell>
-      <FlowBoard
-        key={ownerAdminId(admin)}
-        workspace={ownerAdminId(admin)}
-        language={language}
-        today={today}
-        projects={projects.map((project) => ({
-          ...project,
-          goals: project.goals.map((goal) => ({ ...goal, dueDate: goal.dueDate.toISOString().slice(0, 10) })),
-        }))}
-      />
-    </AdminShell>
+    <FlowBoard
+      key={ownerAdminId(admin)}
+      workspace={ownerAdminId(admin)}
+      workspaceBanner={<WorkspaceStatusBanner admin={admin} copy={ADMIN_SHELL_COPY[language]} />}
+      language={language}
+      today={today}
+      projects={projects.map((project) => ({
+        ...project,
+        goals: project.goals.map((goal) => ({ ...goal, dueDate: goal.dueDate.toISOString().slice(0, 10) })),
+      }))}
+    />
   );
 }

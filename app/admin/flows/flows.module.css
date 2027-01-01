@@ -1,5 +1,10 @@
 .flow {
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  --inset: clamp(12px, 2vw, 24px);
   --line: #e6e3dd;
   --dim: #706d67;
   --gold: #896632;
@@ -7,6 +12,35 @@
   --paper: #f8f7f4;
   color: #171717;
   font-size: 14px;
+}
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--inset);
+  padding: 6px var(--inset);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.toolbar h1 {
+  margin-right: auto;
+}
+.exit {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.exit:hover {
+  background: #171717;
+  color: white;
+}
+:global(html):has(.flow) {
+  scroll-padding-top: 64px;
 }
 .flow button,
 .dialog button {
@@ -49,7 +83,6 @@
   font-size: 22px;
 }
 .row,
-.heading,
 .project,
 .progress,
 .cap,
@@ -67,7 +100,6 @@
   gap: 10px;
 }
 .row,
-.heading,
 .buttons,
 .phases {
   justify-content: space-between;
@@ -82,11 +114,13 @@
   gap: 7px;
 }
 .heading {
-  margin: 14px 0 22px;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  padding: 14px var(--inset);
+  gap: var(--inset);
 }
 .project {
-  flex: 1;
   min-width: 0;
   gap: 4px;
 }
@@ -162,7 +196,8 @@
   width: fit-content;
 }
 .tabs {
-  margin-bottom: 16px;
+  grid-column: 2;
+  grid-row: 1;
 }
 .tabs button,
 .switcher button {
@@ -185,16 +220,24 @@
 }
 .board,
 .empty {
-  border-radius: 12px;
-  overflow: hidden;
+  flex-grow: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   background: white;
-  border: 1px solid var(--line);
-  box-shadow: 0 12px 40px #27241b06;
+  border-top: 1px solid var(--line);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+.stack > .detail,
+.stack > .calendar:only-child {
+  flex-grow: 1;
+  align-content: start;
 }
 .empty {
-  margin-top: 24px;
   padding: 65px 22px;
-  display: grid;
+  align-content: center;
   justify-items: center;
   gap: 14px;
   text-align: center;
@@ -1132,6 +1175,16 @@
 .dialog .danger {
   background: #b52f35;
 }
+@container (max-width:1200px) {
+  .heading {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 12px;
+  }
+  .tabs {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
 @container (max-width:740px) {
   .detail {
     padding: 18px;
@@ -1141,10 +1194,11 @@
     padding-left: 16px;
   }
   .heading {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
   }
   .project {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
   }
   .progress {
     margin-right: auto;
@@ -1187,6 +1241,13 @@
   }
 }
 @container (max-width:580px) {
+  .progress .meter {
+    width: min(60px, 12cqw);
+    flex-shrink: 0;
+  }
+  .toolbar {
+    gap: 8px;
+  }
   .photos {
     grid-template-columns: repeat(auto-fill, minmax(min(92px, 100%), 1fr));
     gap: 7px;

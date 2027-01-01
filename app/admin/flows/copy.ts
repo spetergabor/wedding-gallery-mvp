@@ -1,6 +1,7 @@
 export const flowCopy = {
   hu: {
     title: "Folyamatok", project: "Projekt", goals: "Célok", tasks: "Feladatok", date: "Határidő",
+    exit: "Folyamatok bezárása és visszatérés az irányítópultra",
     addProject: "Új projekt", addGoal: "Új cél", addTask: "Új feladat", add: "Hozzáadás",
     materials: "Jegyzetek és fotók", notes: "Jegyzetek", photos: "Fotók", addNote: "Új jegyzet",
     editNote: "Jegyzet szerkesztése", note: "Jegyzet", noteHint: "Ötlet, helyszín, inspiráció…",
@@ -27,6 +28,7 @@ export const flowCopy = {
   },
   de: {
     title: "Abläufe", project: "Projekt", goals: "Ziele", tasks: "Aufgaben", date: "Fällig am",
+    exit: "Abläufe schließen und zum Dashboard zurückkehren",
     addProject: "Neues Projekt", addGoal: "Neues Ziel", addTask: "Neue Aufgabe", add: "Hinzufügen",
     materials: "Notizen und Fotos", notes: "Notizen", photos: "Fotos", addNote: "Neue Notiz",
     editNote: "Notiz bearbeiten", note: "Notiz", noteHint: "Idee, Location, Inspiration…",
@@ -53,6 +55,7 @@ export const flowCopy = {
   },
   en: {
     title: "Workflows", project: "Project", goals: "Goals", tasks: "Tasks", date: "Due date",
+    exit: "Close workflows and return to dashboard",
     addProject: "New project", addGoal: "New goal", addTask: "New task", add: "Add",
     materials: "Notes and photos", notes: "Notes", photos: "Photos", addNote: "New note",
     editNote: "Edit note", note: "Note", noteHint: "Idea, location, inspiration…",
