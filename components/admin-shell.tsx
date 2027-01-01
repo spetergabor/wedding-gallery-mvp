@@ -12,6 +12,7 @@ import {
   HardDrive,
   Images,
   LayoutDashboard,
+  Milestone,
   LogOut,
   Menu,
   Plus,
@@ -125,7 +126,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-paper">
       <AdminRoutePrefetcher />
       {admin?.role === "super_admin" ? <EmailHealthAlert /> : null}
-      <aside className="fixed inset-y-0 left-0 hidden w-72 border-r border-ink/10 bg-white/70 px-5 py-6 backdrop-blur lg:block">
+      <aside className="fixed inset-y-0 left-0 hidden w-72 flex-col overflow-y-auto border-r border-ink/10 bg-white/70 px-5 py-6 backdrop-blur lg:flex">
         <Link href="/admin/dashboard" className="flex items-center gap-3">
           <div className="relative flex size-10 items-center justify-center overflow-hidden rounded-md bg-ink text-white">
             {settings?.logoUrl ? (
@@ -175,6 +176,10 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
           <Link className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-graphite hover:bg-ink/5" href="/admin/dashboard">
             <LayoutDashboard size={17} />
             {copy.dashboard}
+          </Link>
+          <Link className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-graphite hover:bg-ink/5" href="/admin/flows">
+            <Milestone size={17} />
+            {copy.flows}
           </Link>
           <Link className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-graphite hover:bg-ink/5" href="/admin/clients">
             <Users size={17} />
@@ -266,11 +271,11 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
 
-        <div className="absolute bottom-20 left-5 right-5">
+        <div className="mt-auto pt-6">
           <AdminLanguageSwitch language={language} label={copy.language} />
         </div>
 
-        <form action={logoutAction} className="absolute bottom-6 left-5 right-5">
+        <form action={logoutAction} className="mt-4">
           <button className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-graphite hover:bg-ink/5">
             <LogOut size={17} />
             {copy.logout}
@@ -325,6 +330,10 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
                   <Link className="flex items-center gap-3 rounded-md px-3 py-3 text-sm text-graphite hover:bg-ink/5" href="/admin/dashboard">
                     <LayoutDashboard size={17} />
                     {copy.dashboard}
+                  </Link>
+                  <Link className="flex items-center gap-3 rounded-md px-3 py-3 text-sm text-graphite hover:bg-ink/5" href="/admin/flows">
+                    <Milestone size={17} />
+                    {copy.flows}
                   </Link>
                   <Link className="flex items-center gap-3 rounded-md px-3 py-3 text-sm text-graphite hover:bg-ink/5" href="/admin/clients">
                     <Users size={17} />

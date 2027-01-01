@@ -1,0 +1,655 @@
+"use client";
+
+import { useEffect, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleDashed,
+  ListChecks,
+  Milestone,
+  Pencil,
+  Plus,
+  Trash2,
+  Waypoints,
+  X,
+} from "lucide-react";
+import type { AdminLanguage } from "@/lib/admin-language";
+import { goalComplete, monthGrid, type FlowGoal, type FlowProject, type FlowTask } from "@/lib/flow-project";
+import { saveFlow } from "./actions";
+import { flowCopy } from "./copy";
+import styles from "./flows.module.css";
+
+type View = "timeline" | "milestones" | "calendar";
+type Editor = "project" | "goal" | "task" | "removeProject" | "removeGoal" | "removeTask";
+type Editing = { op: Editor; id?: string; title?: string; date?: string };
+const views = [
+  { id: "timeline", icon: Waypoints },
+  { id: "milestones", icon: ListChecks },
+  { id: "calendar", icon: CalendarDays },
+] as const;
+const phases = ["#f26776", "#557df4", "#26c4ae", "#cec9ff"];
+const monthKey = (date: string) => date.slice(0, 7);
+const count = (goal: FlowGoal) => goal.tasks.filter((task) => task.done).length;
+const ratio = (goal: FlowGoal) => `${count(goal)}/${goal.tasks.length}`;
+
+function moveMonth(month: string, offset: number) {
+  const d = new Date(month + "-01T00:00:00Z");
+  d.setUTCMonth(d.getUTCMonth() + offset);
+  return d.toISOString().slice(0, 7);
+}
+
+function Meter({ value, total }: { value: number; total: number }) {
+  return (
+    <div className={styles.meter}>
+      <span style={{ width: total ? (value / total) * 100 + "%" : "0%" }} />
+    </div>
+  );
+}
+
+function FlowDialog({
+  editing,
+  goal,
+  copy,
+  close,
+  submit,
+  pending,
+  error,
+}: {
+  editing: Editing;
+  goal?: FlowGoal;
+  copy: typeof flowCopy.hu;
+  close: () => void;
+  submit: (form: FormData, remove?: boolean) => void;
+  pending: boolean;
+  error: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  const { op, id } = editing;
+  const removing = op.startsWith("remove");
+  const heading = removing
+    ? copy.confirm
+    : op === "project"
+      ? id
+        ? copy.rename
+        : copy.addProject
+      : op === "goal"
+        ? id
+          ? copy.edit
+          : copy.addGoal
+        : copy.edit;
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="flow-heading"
+      className={styles.dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!pending) close();
+      }}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit(new FormData(event.currentTarget));
+        }}
+      >
+        <div className={styles.row}>
+          <h2 id="flow-heading">{heading}</h2>
+          <button type="button" className={styles.icon} onClick={close} disabled={pending} aria-label={copy.cancel}>
+            <X size={18} />
+          </button>
+        </div>
+        {removing ? (
+          <div>
+            <strong>{editing.title}</strong>
+            {op !== "removeTask" && <p>{copy.cascade}</p>}
+          </div>
+        ) : (
+          <>
+            <label>
+              {op === "project" ? copy.projectTitle : op === "goal" ? copy.goalTitle : copy.addTask}
+              <input
+                name="title"
+                autoFocus
+                defaultValue={editing.title}
+                required
+                pattern={".*\\S.*"}
+                maxLength={op === "project" ? 100 : op === "goal" ? 80 : 180}
+                placeholder={op === "project" ? copy.example : op === "goal" ? copy.goalExample : ""}
+              />
+            </label>
+            {op === "goal" && (
+              <>
+                <div className={styles.fields}>
+                  <label>
+                    {copy.date}
+                    <input type="date" name="date" min="1000-01-01" max="9999-12-31" required defaultValue={editing.date} />
+                  </label>
+                  <label>
+                    {copy.phase}
+                    <select name="phase" defaultValue={id ? goal?.phase : 0}>
+                      {copy.phases.map((label, i) => (
+                        <option key={i} value={i}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {!id && (
+                  <label>
+                    {copy.steps}
+                    <textarea name="tasks" rows={5} required placeholder={copy.stepExample} maxLength={18099} />
+                  </label>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className={styles.buttons}>
+          {id && !removing && (
+            <button type="button" disabled={pending} className={styles.remove} onClick={() => submit(new FormData(), true)}>
+              <Trash2 size={15} />
+              {copy.remove}
+            </button>
+          )}
+          <button type="button" disabled={pending} onClick={close}>
+            {copy.cancel}
+          </button>
+          <button className={removing ? styles.danger : styles.primary} disabled={pending}>
+            {removing ? copy.remove : copy.save}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+export function FlowBoard({
+  projects,
+  language,
+  today,
+  workspace,
+}: {
+  projects: FlowProject[];
+  language: AdminLanguage;
+  today: string;
+  workspace: string;
+}) {
+  const copy = flowCopy[language];
+  const [view, setView] = useState<View>("timeline");
+  const [projectId, setProjectId] = useState("");
+  const [goalId, setGoalId] = useState("");
+  const [month, setMonth] = useState("");
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  const [goals, previewToggle] = useOptimistic(project?.goals ?? [], (items, task: FlowTask) =>
+    items.map((goal) =>
+      goal.tasks.some((t) => t.id === task.id)
+        ? { ...goal, tasks: goal.tasks.map((t) => (t.id === task.id ? { ...t, done: !task.done } : t)) }
+        : goal,
+    ),
+  );
+  const defaultIndex = project?.goals.findIndex((g) => !goalComplete(g)) ?? -1;
+  const selected = goals.find((g) => g.id === goalId) ?? goals[Math.max(0, defaultIndex)];
+  const completed = goals.filter(goalComplete).length;
+  const currentMonth = month || monthKey(selected?.dueDate ?? today);
+  const monthGoals = goals.filter((g) => monthKey(g.dueDate) === currentMonth);
+  const locale = { hu: "hu-HU", de: "de-AT", en: "en-GB" }[language];
+  const format = (day: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(new Date(day + "T12:00Z"));
+  const monthTitle = (m: string) => format(m + "-01", { year: "numeric", month: "long" });
+  const calendarMode = view === "calendar";
+  const displayed = calendarMode && !monthGoals.includes(selected) ? monthGoals[0] : selected;
+  const page = Math.max(0, Math.floor(goals.indexOf(selected) / 7));
+  const visible = goals.slice(page * 7, page * 7 + 7);
+  const dateRange = visible.length
+    ? [
+        ...new Set([monthTitle(monthKey(visible[0].dueDate)), monthTitle(monthKey(visible[visible.length - 1].dueDate))]),
+      ].join(" – ")
+    : "";
+  const status = (g: FlowGoal) =>
+    goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
+  const open = (item: Editing | null) => {
+    if (pending && item) return;
+    setError("");
+    setEditing(item);
+  };
+  function choose(id: string) {
+    setGoalId(id);
+    setMonth("");
+  }
+  function changeMonth(value: string) {
+    setMonth(value);
+    const first =
+      goals.find((g) => monthKey(g.dueDate) === value && !goalComplete(g)) ??
+      goals.find((g) => monthKey(g.dueDate) === value);
+    if (first) setGoalId(first.id);
+  }
+  function newGoal(day?: string) {
+    open({ op: "goal", date: day ?? (calendarMode && currentMonth !== monthKey(today) ? currentMonth + "-01" : today) });
+  }
+  function send(op: Editor | "toggle", form: FormData, task?: FlowTask, after?: () => void) {
+    if (pending) return;
+    form.set("op", op);
+    form.set("workspace", workspace);
+    if (project && (op !== "project" || editing?.id)) form.set("projectId", project.id);
+    if (displayed && (op !== "goal" || editing?.id)) form.set("goalId", displayed.id);
+    if (task || editing?.op === "task" || editing?.op === "removeTask") form.set("taskId", task?.id ?? editing?.id ?? "");
+    if (op === "toggle" && task) form.set("done", String(!task.done));
+    setError("");
+    startTransition(async () => {
+      try {
+        if (op === "toggle" && task) previewToggle(task);
+        const result = await saveFlow(form);
+        if (result.error) {
+          setError(copy[result.error]);
+          return;
+        }
+        if ((op === "project" && result.createdId) || op === "removeProject") {
+          setProjectId(result.createdId ?? "");
+          choose("");
+        } else if (op === "goal") {
+          choose(result.createdId ?? displayed?.id ?? "");
+        } else if (op === "removeGoal") {
+          choose("");
+        } else if (displayed) {
+          setGoalId(displayed.id);
+        }
+        after?.();
+        open(null);
+      } catch {
+        setError(copy.failure);
+      }
+    });
+  }
+
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    send("task", new FormData(form), undefined, () => form.reset());
+  }
+
+  function detail(g: FlowGoal) {
+    return (
+      <div className={styles.detail} key={g.id}>
+        <div className={styles.info}>
+          <span className={styles.cap}>
+            <i className={styles.dot} style={{ background: phases[g.phase] }} />
+            {copy.phases[g.phase]}
+          </span>
+          <div className={styles.row}>
+            <h3>{g.title}</h3>
+            <button
+              type="button"
+              className={styles.icon}
+              aria-label={copy.edit + " · " + g.title}
+              onClick={() => open({ op: "goal", id: g.id, title: g.title, date: g.dueDate })}
+            >
+              <Pencil size={15} />
+            </button>
+          </div>
+          <p className={styles.date}>
+            <CalendarDays size={15} />
+            {format(g.dueDate, { dateStyle: "long" })}
+          </p>
+          <Meter value={count(g)} total={g.tasks.length} />
+          <div className={styles.row} aria-live="polite">
+            <span className={goalComplete(g) ? styles.done : g.dueDate < today ? styles.late : ""}>
+              {goalComplete(g) && "✓ "}
+              {status(g)}
+            </span>
+            <span>
+              {copy.tasks} · {ratio(g)}
+            </span>
+          </div>
+        </div>
+        <div className={styles.tasks}>
+          {g.tasks.map((task) => (
+            <div className={styles.step} key={task.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={task.done}
+                  disabled={pending}
+                  onChange={() => send("toggle", new FormData(), task)}
+                />
+                <span>{task.title}</span>
+              </label>
+              <button
+                type="button"
+                disabled={pending}
+                className={styles.icon}
+                aria-label={copy.edit + " · " + task.title}
+                onClick={() => open({ op: "task", id: task.id, title: task.title })}
+              >
+                <Pencil size={14} />
+              </button>
+            </div>
+          ))}
+          <form onSubmit={addTask} className={styles.add}>
+            <Plus size={16} />
+            <input
+              name="title"
+              required
+              pattern={".*\\S.*"}
+              maxLength={180}
+              placeholder={copy.addTask}
+              aria-label={copy.addTask}
+              disabled={pending}
+            />
+            <button disabled={pending}>{copy.add}</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  function timeline() {
+    return (
+      <div className={styles.sky}>
+        <div className={styles.row}>
+          <strong>{dateRange}</strong>
+          {goals.length > 7 ? (
+            <div className={styles.row}>
+              <button
+                type="button"
+                className={styles.icon}
+                disabled={!page}
+                aria-label={copy.earlier}
+                onClick={() => choose(goals[page * 7 - 1].id)}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              {page + 1} / {Math.ceil(goals.length / 7)}
+              <button
+                type="button"
+                className={styles.icon}
+                disabled={(page + 1) * 7 >= goals.length}
+                aria-label={copy.later}
+                onClick={() => choose(goals[(page + 1) * 7].id)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          ) : (
+            <span>{copy.date} →</span>
+          )}
+        </div>
+        <div className={styles.track}>
+          {visible.map((g, i) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => choose(g.id)}
+              aria-pressed={g === displayed}
+              className={styles.node}
+              style={
+                {
+                  "--tone": phases[g.phase],
+                  "--diameter": [104, 128, 112, 162, 100, 124, 96][i] + "px",
+                } as React.CSSProperties
+              }
+            >
+              <span className={styles.cloud} />
+              <span className={styles.orb}>{goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : ""}</span>
+              <span className={styles.caption}>
+                <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
+                <strong>{g.title}</strong>
+                <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className={styles.phases}>
+          {copy.phases.map((name, i) => (
+            <span key={name}>
+              <i className={styles.dot} style={{ background: phases[i] }} />
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function milestones(list: FlowGoal[]) {
+    return (
+      <div className={styles.axis}>
+        {list.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={styles.entry}
+            onClick={() => choose(g.id)}
+            aria-pressed={g === displayed}
+          >
+            <time dateTime={g.dueDate}>{format(g.dueDate, { month: "short", day: "numeric", year: "numeric" })}</time>
+            <span
+              className={styles.orb}
+              style={{ borderColor: phases[g.phase], background: goalComplete(g) ? phases[g.phase] : undefined }}
+            >
+              {goalComplete(g) ? <Check size={14} /> : g === displayed ? "●" : ""}
+            </span>
+            <span>
+              <strong>{g.title}</strong>
+              <small>
+                {copy.phases[g.phase]} · {ratio(g)} · {status(g)}
+              </small>
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function calendar() {
+    return (
+      <div className={styles.calendar}>
+        <div className={styles.row}>
+          <h3>{monthTitle(currentMonth)}</h3>
+          <div className={styles.switcher}>
+            <button
+              type="button"
+              aria-label={copy.prev}
+              disabled={currentMonth === "1000-01"}
+              onClick={() => changeMonth(moveMonth(currentMonth, -1))}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button type="button" onClick={() => changeMonth(monthKey(today))}>
+              {copy.today}
+            </button>
+            <button
+              type="button"
+              aria-label={copy.next}
+              disabled={currentMonth === "9999-12"}
+              onClick={() => changeMonth(moveMonth(currentMonth, 1))}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+        <div className={styles.dates}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i}>{format("2024-01-0" + (1 + i), { weekday: "short" })}</span>
+          ))}
+          {monthGrid(currentMonth).map((day, i) =>
+            day ? (
+              <div className={styles.day} key={day}>
+                <button
+                  type="button"
+                  aria-label={copy.addGoal + " · " + format(day)}
+                  onClick={() => newGoal(day)}
+                  aria-current={day === today ? "date" : undefined}
+                >
+                  {Number(day.slice(-2))}
+                </button>
+                {monthGoals
+                  .filter((g) => g.dueDate === day)
+                  .map((g) => (
+                    <button
+                      type="button"
+                      className={styles.event}
+                      style={{ "--tone": phases[g.phase] } as React.CSSProperties}
+                      key={g.id}
+                      onClick={() => choose(g.id)}
+                      aria-pressed={g === displayed}
+                      aria-label={g.title + " · " + ratio(g)}
+                    >
+                      <i className={styles.dot} />
+                      <span>
+                        {goalComplete(g) ? "✓ " : ""}
+                        {g.title}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <div key={i} />
+            ),
+          )}
+        </div>
+        {!monthGoals.length && <p>{copy.noGoals}</p>}
+        <div className={styles.mobile}>{monthGoals.length > 0 && milestones(monthGoals)}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.flow}>
+      <div className={styles.row}>
+        <div className={styles.cap}>
+          <Milestone size={15} />
+          {copy.title}
+        </div>
+        <button type="button" className={styles.link} onClick={() => open({ op: "project" })}>
+          <Plus size={15} />
+          {copy.addProject}
+        </button>
+      </div>
+      {!project ? (
+        <div className={styles.empty}>
+          <Waypoints size={30} />
+          <h2>{copy.first}</h2>
+          <p>{copy.hint}</p>
+          <button type="button" className={styles.primary} onClick={() => open({ op: "project" })}>
+            <Plus size={16} />
+            {copy.addProject}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className={styles.heading}>
+            <div className={styles.project}>
+              <select
+                aria-label={copy.project}
+                value={project.id}
+                disabled={pending}
+                onChange={(event) => {
+                  setProjectId(event.target.value);
+                  choose("");
+                  setError("");
+                }}
+              >
+                {projects.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={styles.icon}
+                aria-label={copy.rename}
+                onClick={() => open({ op: "project", id: project.id, title: project.title })}
+              >
+                <Pencil size={16} />
+              </button>
+            </div>
+            <div className={styles.progress} aria-live="polite">
+              <Meter value={completed} total={goals.length} />
+              {goals.length > 0 && completed === goals.length ? (
+                <span className={styles.done}>✓ {copy.finished}</span>
+              ) : (
+                <span>
+                  {copy.goals} · {completed}/{goals.length}
+                </span>
+              )}
+            </div>
+            <button type="button" className={styles.primary} onClick={() => newGoal()}>
+              <Plus size={16} />
+              {copy.addGoal}
+            </button>
+          </div>
+          <div className={styles.tabs} role="group" aria-label={copy.view}>
+            {views.map(({ id, icon: Icon }, i) => (
+              <button
+                type="button"
+                key={id}
+                disabled={pending}
+                aria-pressed={view === id}
+                onClick={() => {
+                  setView(id);
+                  choose(displayed?.id ?? selected?.id ?? "");
+                }}
+              >
+                <Icon size={16} />
+                {copy.views[i]}
+              </button>
+            ))}
+          </div>
+          <div className={styles.board} aria-busy={pending}>
+            {!goals.length && !calendarMode ? (
+              <div className={styles.empty}>
+                <CircleDashed size={28} />
+                <h3>{copy.empty}</h3>
+                <p>{copy.emptyHint}</p>
+                <button type="button" className={styles.primary} onClick={() => newGoal()}>
+                  <ArrowRight size={16} />
+                  {copy.addGoal}
+                </button>
+              </div>
+            ) : (
+              <div className={view === "milestones" ? styles.split : undefined}>
+                {calendarMode ? calendar() : view === "milestones" ? milestones(goals) : timeline()}
+                {displayed && detail(displayed)}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {error && !editing && <p role="alert">{error}</p>}
+      {editing && (
+        <FlowDialog
+          editing={editing}
+          goal={displayed}
+          copy={copy}
+          close={() => open(null)}
+          submit={(form, remove) => {
+            if (remove) {
+              const op = editing.op === "project" ? "removeProject" : editing.op === "goal" ? "removeGoal" : "removeTask";
+              open({ ...editing, op });
+            } else {
+              send(editing.op, form);
+            }
+          }}
+          pending={pending}
+          error={error}
+        />
+      )}
+    </div>
+  );
+}

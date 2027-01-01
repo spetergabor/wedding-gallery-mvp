@@ -52,6 +52,7 @@ model Admin {
   galleryPurchases               GalleryPurchase[]
   albumDesigns                   AlbumDesign[]
   tasks                          CustomerTask[]
+  flowProjects                   FlowProject[]
   planOverride                   AdminPlanOverride?
   invoices                       CustomerInvoice[]
   invoiceNumberSequences         InvoiceNumberSequence[]
@@ -571,6 +572,42 @@ model CustomerMeeting {
   @@index([status])
   @@index([eventDate])
   @@index([googleCalendarEventId])
+}
+
+model FlowProject {
+  id        String     @id @default(cuid())
+  adminId   String
+  title     String
+  createdAt DateTime   @default(now())
+  admin     Admin      @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  goals     FlowGoal[]
+
+  @@index([adminId, createdAt])
+}
+
+model FlowGoal {
+  id        String      @id @default(cuid())
+  projectId String
+  title     String
+  dueDate   DateTime    @db.Date
+  phase     Int
+  createdAt DateTime    @default(now())
+  project   FlowProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     FlowTask[]
+
+  @@index([projectId, dueDate])
+}
+
+model FlowTask {
+  id        String   @id @default(cuid())
+  goalId    String
+  title     String
+  done      Boolean  @default(false)
+  sortOrder Int
+  createdAt DateTime @default(now())
+  goal      FlowGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, sortOrder])
 }
 
 model CustomerTask {

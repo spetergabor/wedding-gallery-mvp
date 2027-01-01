@@ -1,0 +1,53 @@
+export const flowCopy = {
+  hu: {
+    title: "Folyamatok", project: "Projekt", goals: "Célok", tasks: "Feladatok", date: "Határidő",
+    addProject: "Új projekt", addGoal: "Új cél", addTask: "Új feladat", add: "Hozzáadás",
+    edit: "Szerkesztés", rename: "Átnevezés", remove: "Törlés", cancel: "Mégse", save: "Mentés",
+    views: ["Színes idővonal", "Mérföldkövek", "Havi naptár"],
+    phases: ["Tervezés", "Fotózás", "Weboldal", "Marketing"], phase: "Szakasz",
+    first: "Indítsd el az első projekted", hint: "Adj nevet a projektnek, majd bontsd határidős célokra és kipipálható feladatokra.",
+    empty: "Mi legyen kész először?", emptyHint: "Adj meg egy határidőt, és írd össze, mi kell a cél eléréséhez.",
+    projectTitle: "Projekt neve", example: "Pl. Portréfotózás indítása", goalTitle: "Cél neve", goalExample: "Pl. Weboldal elkészítése",
+    steps: "Feladatok, soronként egy", stepExample: "Referenciafotók feltöltése\nMeta Pixel beállítása\nPróbafoglalás leadása",
+    done: "Teljesítve", active: "Folyamatban", planned: "Tervezve", late: "Lejárt", finished: "Projekt kész",
+    prev: "Előző hónap", next: "Következő hónap", today: "Ma", noGoals: "Ebben a hónapban nincs határidő.",
+    confirm: "Biztosan törlöd?", cascade: "A hozzá tartozó összes adatot is törlöd.", view: "Nézet",
+    invalid: "Ellenőrizd a nevet, a dátumot és a feladatokat. Legfeljebb 100 feladatot adhatsz meg, soronként 180 karakterrel.",
+    changed: "A munkaterület vagy az adat megváltozott. Frissítsd az oldalt.", failure: "A mentés sikertelen. Próbáld újra.",
+    monthGoals: "A hónap céljai", more: "További célok", earlier: "Korábbi célok", later: "Későbbi célok"
+  },
+  de: {
+    title: "Abläufe", project: "Projekt", goals: "Ziele", tasks: "Aufgaben", date: "Fällig am",
+    addProject: "Neues Projekt", addGoal: "Neues Ziel", addTask: "Neue Aufgabe", add: "Hinzufügen",
+    edit: "Bearbeiten", rename: "Umbenennen", remove: "Löschen", cancel: "Abbrechen", save: "Speichern",
+    views: ["Zeitachse", "Meilensteine", "Monatskalender"],
+    phases: ["Planung", "Shooting", "Website", "Marketing"], phase: "Phase",
+    first: "Starte dein erstes Projekt", hint: "Gib dem Projekt einen Namen und erstelle Ziele mit Terminen und Aufgaben.",
+    empty: "Was soll zuerst fertig sein?", emptyHint: "Lege einen Termin fest und liste die Schritte zum Ziel auf.",
+    projectTitle: "Projektname", example: "z. B. Start der Porträtfotografie", goalTitle: "Ziel", goalExample: "z. B. Website erstellen",
+    steps: "Eine Aufgabe pro Zeile", stepExample: "Referenzfotos hochladen\nMeta Pixel einrichten\nTestbuchung machen",
+    done: "Erledigt", active: "In Arbeit", planned: "Geplant", late: "Überfällig", finished: "Projekt abgeschlossen",
+    prev: "Vormonat", next: "Folgemonat", today: "Heute", noGoals: "In diesem Monat sind keine Ziele fällig.",
+    confirm: "Wirklich löschen?", cascade: "Alle zugehörigen Daten werden ebenfalls gelöscht.", view: "Ansicht",
+    invalid: "Bitte Titel, Datum und Aufgaben prüfen. Maximal 100 Aufgaben mit je 180 Zeichen.",
+    changed: "Daten oder Arbeitsbereich geändert. Bitte neu laden.", failure: "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+    monthGoals: "Monatsziele", more: "Weitere Ziele", earlier: "Frühere Ziele", later: "Spätere Ziele"
+  },
+  en: {
+    title: "Workflows", project: "Project", goals: "Goals", tasks: "Tasks", date: "Due date",
+    addProject: "New project", addGoal: "New goal", addTask: "New task", add: "Add",
+    edit: "Edit", rename: "Rename", remove: "Delete", cancel: "Cancel", save: "Save",
+    views: ["Timeline", "Milestones", "Monthly calendar"],
+    phases: ["Planning", "Photography", "Website", "Marketing"], phase: "Phase",
+    first: "Start your first project", hint: "Name your project, then add goals with deadlines and checklists.",
+    empty: "What should be ready first?", emptyHint: "Set a deadline and add the tasks needed to reach the goal.",
+    projectTitle: "Project name", example: "e.g. Launch portrait photography", goalTitle: "Goal name", goalExample: "e.g. Build the website",
+    steps: "Tasks, one per line", stepExample: "Upload portfolio images\nSet up Meta Pixel\nMake a test booking",
+    done: "Completed", active: "In progress", planned: "Planned", late: "Overdue", finished: "Project complete",
+    prev: "Previous month", next: "Next month", today: "Today", noGoals: "No goals due this month.",
+    confirm: "Delete this item?", cascade: "All associated data will also be deleted.", view: "View",
+    invalid: "Check the name, date and tasks. Enter up to 100 tasks of up to 180 characters each.",
+    changed: "The workspace or record changed. Reload the page.", failure: "Save failed. Please try again.",
+    monthGoals: "Goals this month", more: "More goals", earlier: "Earlier goals", later: "Later goals"
+  }
+};
