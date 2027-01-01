@@ -22,15 +22,15 @@ export function normalizeFlowNote(value: string) {
 }
 
 type GoalProgress = { tasks: Pick<FlowTask, "done">[] };
+type SummaryGoal = GoalProgress & Pick<FlowGoal, "title" | "phase"> & { dueDate: Date };
+type ProjectLabel = Pick<FlowProject, "id" | "title">;
 
 export function goalComplete(goal: GoalProgress) {
   return goal.tasks.length > 0 && goal.tasks.every((task) => task.done);
 }
 
 // Both queries use deadline order, so this is also the first goal the board opens.
-export function projectSummary(project: Pick<FlowProject, "id" | "title"> & {
-  goals: (GoalProgress & Pick<FlowGoal, "title" | "phase"> & { dueDate: Date })[];
-}) {
+export function projectSummary(project: ProjectLabel & { goals: SummaryGoal[] }) {
   const { id, title, goals } = project;
   const next = goals.find((goal) => !goalComplete(goal));
   return {
@@ -42,7 +42,32 @@ export function projectSummary(project: Pick<FlowProject, "id" | "title"> & {
   };
 }
 
-export type FlowProjectSummary = ReturnType<typeof projectSummary>;
+type OverviewProject = ProjectLabel & { goals: (SummaryGoal & { id: string })[] };
+
+export function flowOverview(projects: OverviewProject[], includeTimeline: boolean) {
+  const summaries = projects.map((project, index) => {
+    // Projects arrive newest first. Assign hues from the oldest so adding a
+    // project keeps the existing colours, without cycling a fixed palette.
+    const hue = (215 + (projects.length - 1 - index) * 137.508) % 360;
+    return { ...projectSummary(project), color: `hsl(${hue.toFixed(2)} 82% 74%)` };
+  });
+  const overviewGoals = includeTimeline
+    ? projects
+        .flatMap(({ goals }, index) =>
+          goals.map((goal) => ({
+            id: goal.id,
+            title: goal.title,
+            dueDate: goal.dueDate.toISOString().slice(0, 10),
+            done: goalComplete(goal),
+            project: summaries[index],
+          })),
+        )
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    : [];
+  return { projects: summaries, overviewGoals };
+}
+
+export type FlowOverview = ReturnType<typeof flowOverview>;
 
 // Deadlines are calendar dates. Keep them independent of the viewer's time zone.
 export function parseDeadline(value: string) {

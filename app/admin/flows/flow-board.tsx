@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDashed,
@@ -31,8 +32,8 @@ import {
   shiftDeadline,
   timelineLayout,
   type FlowGoal,
+  type FlowOverview,
   type FlowProject,
-  type FlowProjectSummary,
   type FlowTask,
   type TimelineZoom,
 } from "@/lib/flow-project";
@@ -53,7 +54,8 @@ const views = [
 ] as const;
 const phases = ["#f26776", "#557df4", "#26c4ae", "#cec9ff"];
 const silkTones = ["#ff998b", "#87b6ff", "#50e0cb", "#c9aeff"];
-const projectHref = (id: string) => "/admin/flows?project=" + encodeURIComponent(id);
+const projectHref = (id: string, goal?: string) =>
+  "/admin/flows?project=" + encodeURIComponent(id) + (goal ? "&goal=" + encodeURIComponent(goal) : "");
 const monthKey = (date: string) => date.slice(0, 7);
 const count = (goal: FlowGoal) => goal.tasks.filter((task) => task.done).length;
 const ratio = (goal: FlowGoal) => `${count(goal)}/${goal.tasks.length}`;
@@ -247,13 +249,15 @@ function FlowDialog({
 
 export function FlowBoard({
   projects,
+  overviewGoals,
+  initialGoalId,
   project,
   language,
   today,
   workspace,
   workspaceBanner,
-}: {
-  projects: FlowProjectSummary[];
+}: FlowOverview & {
+  initialGoalId: string;
   project: FlowProject | null;
   language: AdminLanguage;
   today: string;
@@ -263,7 +267,7 @@ export function FlowBoard({
   const router = useRouter();
   const copy = flowCopy[language];
   const [view, setView] = useState<View>("timeline");
-  const [goalId, setGoalId] = useState("");
+  const [goalId, setGoalId] = useState(initialGoalId);
   const [month, setMonth] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState("");
@@ -286,16 +290,18 @@ export function FlowBoard({
   const monthTitle = (m: string) => format(m + "-01", { year: "numeric", month: "long" });
   const calendarMode = view === "calendar";
   const displayed = calendarMode && !monthGoals.includes(selected) ? monthGoals[0] : selected;
-  const dateRange = goals.length
+  const points = project ? goals : overviewGoals;
+  const dateRange = points.length
     ? [
-        ...new Set([monthTitle(monthKey(goals[0].dueDate)), monthTitle(monthKey(goals[goals.length - 1].dueDate))]),
+        ...new Set([monthTitle(monthKey(points[0].dueDate)), monthTitle(monthKey(points[points.length - 1].dueDate))]),
       ].join(" – ")
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
   const [timelineWidth, setTimelineWidth] = useState(0);
-  const [zoom, setZoom] = useState<TimelineZoom>(1);
+  const [zoom, setZoom] = useState<TimelineZoom>(project ? 1 : "fit");
+  const [showOverviewTimeline, setShowOverviewTimeline] = useState(true);
   const zoomScroll = useRef<number | null>(null);
-  const timelineVisible = view === "timeline" && goals.length > 0;
+  const timelineVisible = points.length > 0 && (project ? view === "timeline" : showOverviewTimeline);
   const panStart = useRef({ x: 0, scrollLeft: 0 });
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
@@ -333,16 +339,17 @@ export function FlowBoard({
   useLayoutEffect(() => {
     const strip = timelineRef.current;
     if (strip && strip.clientWidth !== timelineWidth) return;
-    const opening = openTimeline.current !== project?.id;
-    openTimeline.current = strip ? project?.id : undefined;
+    const key = project?.id ?? "overview";
+    const opening = openTimeline.current !== key;
+    openTimeline.current = strip ? key : undefined;
     if (!strip) return;
     if (zoomScroll.current !== null) {
       strip.scrollLeft = zoomScroll.current;
       zoomScroll.current = null;
     } else {
-      revealTimeline(opening || !goalId);
+      revealTimeline(!goalId || (opening && !initialGoalId));
     }
-  }, [view, project?.id, goalId, selected?.id, selected?.dueDate, timelineWidth, zoom]);
+  }, [timelineVisible, project?.id, initialGoalId, goalId, selected?.id, selected?.dueDate, timelineWidth, zoom]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -499,8 +506,18 @@ export function FlowBoard({
 
   function timeline() {
     const preview = drag.preview;
-    const layout = timelineLayout(goals, today, timelineWidth, zoom);
+    const layout = timelineLayout(points, today, timelineWidth, zoom);
+    const dense = !project && (layout.compact || layout.extraRows > 0);
     const percent = layout.scale < 0.01 ? "<1%" : Math.round(layout.scale * 100) + "%";
+
+    function nodeProps(index: number, tone: string) {
+      const { position, shared, row } = layout.slots[index];
+      return {
+        className: styles.node,
+        "data-shared": shared || undefined,
+        style: { "--tone": tone, "--position": position, "--row": row } as React.CSSProperties,
+      };
+    }
 
     function changeZoom(next: TimelineZoom | null) {
       const strip = timelineRef.current;
@@ -519,7 +536,7 @@ export function FlowBoard({
       <div className={styles.sky}>
         <div className={styles.timelineTools}>
           <strong>{dateRange}</strong>
-          <span>{preview ? copy.drop : copy.drag} ↔</span>
+          <span>{project ? (preview ? copy.drop : copy.drag) + " ↔" : copy.views[1] + " · " + points.length}</span>
           <div className={styles.zoom} role="group" aria-label={copy.zoom}>
             <div className={styles.scale}>
               <button
@@ -551,7 +568,7 @@ export function FlowBoard({
             </div>
             <button type="button" className={styles.fit} aria-pressed={zoom === "fit"} onClick={() => changeZoom("fit")}>
               <Maximize size={15} />
-              {copy.fit}
+              {project ? copy.fit : copy.fitAll}
             </button>
           </div>
           <button type="button" className={styles.todayButton} onClick={() => revealTimeline(true)}>
@@ -560,10 +577,11 @@ export function FlowBoard({
           </button>
         </div>
         <div className={styles.timeline}>
-          <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
+          <div ref={timelineRef} className={styles.scroller} role="group" aria-label={project ? copy.views[0] : copy.sharedTimeline}>
             <div
               className={styles.track}
-              data-compact={layout.compact || undefined}
+              data-compact={(project && layout.compact) || undefined}
+              data-dense={dense || undefined}
               data-fitted={layout.zoomOut === null || undefined}
               style={
                 {
@@ -588,6 +606,32 @@ export function FlowBoard({
                 }
               }}
             >
+              {overviewGoals.map((g, index) => {
+                const label = [
+                  g.project.title, g.title, format(g.dueDate, { dateStyle: "long" }),
+                  g.done ? copy.done : g.dueDate < today ? copy.late : "",
+                ].filter(Boolean).join(" · ");
+                return (
+                  <Link
+                    key={g.id}
+                    href={projectHref(g.project.id, g.id)}
+                    prefetch={false}
+                    draggable={false}
+                    aria-label={label}
+                    title={label}
+                    {...nodeProps(index, g.project.color)}
+                  >
+                    <span className={styles.orb} aria-hidden="true">
+                      {g.done && <Check size={11} strokeWidth={3} />}
+                    </span>
+                    <span className={styles.caption}>
+                      <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
+                      <strong>{g.title}</strong>
+                      <small>{g.project.title}</small>
+                    </span>
+                  </Link>
+                );
+              })}
               {goals.map((g, index) => (
                 <button
                   key={g.id}
@@ -607,16 +651,8 @@ export function FlowBoard({
                     if (!event.detail || !drag.moved.current) choose(g.id);
                   }}
                   aria-pressed={g === displayed}
-                  className={styles.node}
+                  {...nodeProps(index, silkTones[g.phase])}
                   title={layout.compact ? [g.title, format(g.dueDate, { dateStyle: "long" }), status(g)].join(" · ") : undefined}
-                  data-shared={layout.slots[index].shared || undefined}
-                  style={
-                    {
-                      "--tone": silkTones[g.phase],
-                      "--position": layout.slots[index].position,
-                      "--row": layout.slots[index].row,
-                    } as React.CSSProperties
-                  }
                 >
                   <span className={styles.orb} title={copy.drag} aria-hidden="true">
                     {goalComplete(g) && <Check size={11} strokeWidth={3} />}
@@ -642,7 +678,7 @@ export function FlowBoard({
                 dateTime={today}
                 aria-current="date"
                 data-edge={layout.edge}
-                data-shared={layout.sharedToday || undefined}
+                data-shared={dense || layout.sharedToday || undefined}
                 style={{ "--position": layout.today } as React.CSSProperties}
               >
                 <span>{copy.today} · {format(today, { dateStyle: "medium" })}</span>
@@ -678,11 +714,16 @@ export function FlowBoard({
           )}
         </div>
         <div className={styles.phases}>
-          {copy.phases.map((name, i) => (
+          {project ? copy.phases.map((name, i) => (
             <span key={name}>
               <i className={styles.dot} style={{ background: silkTones[i] }} />
               {name}
             </span>
+          )) : projects.filter((p) => p.total > 0).map((p) => (
+            <Link key={p.id} href={projectHref(p.id)} prefetch={false}>
+              <i className={styles.dot} style={{ background: p.color }} />
+              {p.title}
+            </Link>
           ))}
         </div>
       </div>
@@ -818,13 +859,26 @@ export function FlowBoard({
         <div className={styles.overviewTitle}>
           <h2 id="flow-projects">{copy.projects}</h2>
           <span>{projects.length}</span>
-          <div>{silk}</div>
+          {overviewGoals.length ? (
+            <button
+              type="button"
+              className={styles.timelineToggle}
+              aria-expanded={showOverviewTimeline}
+              onClick={() => setShowOverviewTimeline(!showOverviewTimeline)}
+            >
+              <Waypoints size={16} aria-hidden="true" />
+              {copy.sharedTimeline}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          ) : <div>{silk}</div>}
         </div>
+        {timelineVisible && timeline()}
         <ul className={styles.projectGrid}>
-          {projects.map(({ id, title, completed, total, next }) => (
+          {projects.map(({ id, title, color, completed, total, next }) => (
             <li key={id}>
-              <Link href={projectHref(id)} prefetch={false} className={styles.projectCard}>
+              <Link href={projectHref(id)} prefetch={false} className={styles.projectCard} style={{ "--tone": color } as React.CSSProperties}>
                 <div className={styles.cardTitle}>
+                  <i className={styles.dot} />
                   <h3>{title}</h3>
                   <ArrowRight size={19} aria-hidden="true" />
                 </div>
@@ -844,7 +898,6 @@ export function FlowBoard({
                         </time>
                       </div>
                       <strong title={next.title}>
-                        <i className={styles.dot} style={{ background: silkTones[next.phase] }} />
                         <span>{next.title}</span>
                       </strong>
                     </>

@@ -163,6 +163,7 @@
 }
 .overviewTitle {
   gap: 14px;
+  flex-wrap: wrap;
   margin-bottom: clamp(18px, 2vw, 32px);
 }
 .overviewTitle h2 {
@@ -186,6 +187,72 @@
 .overviewTitle .silk {
   height: 150px;
 }
+.overview .sky {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: clamp(18px, 2vw, 32px);
+}
+.timelineToggle {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 550;
+  font-size: 13px;
+  background: #151923;
+}
+.timelineToggle:hover {
+  background: #232938;
+}
+.timelineToggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.overview .node {
+  display: grid;
+  place-items: center;
+}
+.overview .node :is(.orb, .caption) {
+  pointer-events: auto;
+  touch-action: auto;
+  cursor: pointer;
+}
+.overview .caption small {
+  color: var(--tone);
+  font-weight: 550;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overview .caption {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Keep the project name visible even when several dates share the same column. */
+.track[data-dense] {
+  --row-step: 104px;
+  height: calc(264px + 2 * var(--extra-rows) * var(--row-step));
+}
+.track[data-dense] .node {
+  --offset: 28px;
+  --stem: 14px;
+}
+.track[data-dense] .caption {
+  gap: 3px;
+}
+.track[data-dense] .caption strong {
+  font-size: 13px;
+}
+.overview .phases a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.overview .phases a:hover {
+  color: white;
+  text-decoration: underline;
+}
 .projectGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
@@ -208,6 +275,16 @@
 .cardTitle {
   align-items: flex-start;
   margin-bottom: auto;
+  gap: 11px;
+}
+.cardTitle .dot {
+  margin-top: 9px;
+}
+.cardTitle h3 {
+  flex: 1;
+}
+.projectCard .meter span {
+  background: var(--tone);
 }
 .cardTitle svg {
   margin-top: 3px;
@@ -1518,6 +1595,9 @@
   .timelineTools > span {
     display: none;
   }
+  .overview .zoom {
+    flex-wrap: wrap;
+  }
   .todayButton {
     grid-area: 1 / 2;
   }
@@ -1561,6 +1641,16 @@
   }
 }
 @container (max-width:580px) {
+  .overviewTitle {
+    gap: 8px;
+  }
+  .timelineToggle {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .timelineToggle svg:first-child {
+    display: none;
+  }
   .progress .meter {
     width: min(60px, 12cqw);
     flex-shrink: 0;

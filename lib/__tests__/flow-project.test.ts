@@ -1,6 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
+import { flowOverview, goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
+
+test("the shared timeline interleaves all milestones and keeps the project identity on shared dates", () => {
+  const milestone = (id: string, day: string, done: boolean) => ({
+    id, title: "Website", dueDate: new Date(day), phase: 1, tasks: [{ done }, { done: true }],
+  });
+  const input = [
+    { id: "a", title: "Studio", goals: [milestone("a1", "2027-01-09", true), milestone("a2", "2027-04-04", false)] },
+    { id: "b", title: "Portrait", goals: [milestone("b1", "2026-12-30", false), milestone("b2", "2027-01-09", true)] },
+    { id: "c", title: "Empty", goals: [] },
+  ];
+  const { projects, overviewGoals } = flowOverview(input, true);
+  assert.deepEqual(overviewGoals.map(({ id, project, dueDate, done }) => [id, project.id, dueDate, done]), [
+    ["b1", "b", "2026-12-30", false],
+    ["a1", "a", "2027-01-09", true],
+    ["b2", "b", "2027-01-09", true],
+    ["a2", "a", "2027-04-04", false],
+  ]);
+  assert.equal(overviewGoals[1].project.color, projects[0].color);
+  assert.equal(overviewGoals[3].project.color, projects[0].color);
+  assert.notEqual(overviewGoals[1].project.color, overviewGoals[2].project.color);
+  assert.equal(projects[2].total, 0);
+  assert.deepEqual(flowOverview(input, false), { projects, overviewGoals: [] });
+  assert.deepEqual(flowOverview([], true), { projects: [], overviewGoals: [] });
+});
+
+test("projects have distinct colours that stay consistent when a newer project is added", () => {
+  const input = Array.from({ length: 20 }, (_, i) => ({ id: String(i), title: "Test", goals: [] }));
+  const colors = flowOverview(input, true).projects.map((p) => p.color);
+  assert.equal(new Set(colors).size, input.length);
+  assert.deepEqual(colors.slice(1), flowOverview(input.slice(1), true).projects.map((p) => p.color));
+});
 
 test("project cards count completed milestones, show the earliest open one, and handle reopening", () => {
   const project = { id: "p", title: "Portraits" };

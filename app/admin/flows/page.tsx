@@ -3,11 +3,13 @@ import { requireAdmin } from "@/lib/auth";
 import { adminOwnedWhere, ownerAdminId } from "@/lib/admin-scope";
 import { ADMIN_SHELL_COPY, getAdminLanguage } from "@/lib/admin-language";
 import { APP_TIME_ZONE } from "@/lib/date-format";
-import { projectSummary } from "@/lib/flow-project";
+import { flowOverview } from "@/lib/flow-project";
 import { prisma } from "@/lib/prisma";
 import { FlowBoard } from "./flow-board";
 
-export default async function FlowsPage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
+type FlowParams = { project?: string | string[]; goal?: string | string[] };
+
+export default async function FlowsPage({ searchParams }: { searchParams: Promise<FlowParams> }) {
   const [admin, language, params] = await Promise.all([requireAdmin(), getAdminLanguage(), searchParams]);
   const projectId = typeof params.project === "string" ? params.project : "";
   const scope = adminOwnedWhere(admin);
@@ -21,7 +23,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
         title: true,
         goals: {
           orderBy: [...goalOrder],
-          select: { title: true, dueDate: true, phase: true, tasks: { select: { done: true } } },
+          select: { id: true, title: true, dueDate: true, phase: true, tasks: { select: { done: true } } },
         },
       },
     }),
@@ -64,7 +66,8 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       workspaceBanner={<WorkspaceStatusBanner admin={admin} copy={ADMIN_SHELL_COPY[language]} />}
       language={language}
       today={today}
-      projects={projects.map(projectSummary)}
+      {...flowOverview(projects, !current)}
+      initialGoalId={current?.goals.find((goal) => goal.id === params.goal)?.id ?? ""}
       project={current && {
         ...current,
         goals: current.goals.map((goal) => ({ ...goal, dueDate: goal.dueDate.toISOString().slice(0, 10) })),
