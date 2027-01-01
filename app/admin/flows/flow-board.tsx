@@ -11,7 +11,9 @@ import {
   CircleDashed,
   Images,
   ListChecks,
+  Maximize,
   Milestone,
+  Minus,
   NotebookPen,
   Pencil,
   Plus,
@@ -29,6 +31,7 @@ import {
   type FlowGoal,
   type FlowProject,
   type FlowTask,
+  type TimelineZoom,
 } from "@/lib/flow-project";
 import { saveFlow } from "./actions";
 import { flowCopy } from "./copy";
@@ -285,6 +288,10 @@ export function FlowBoard({
       ].join(" – ")
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
+  const [timelineWidth, setTimelineWidth] = useState(0);
+  const [zoom, setZoom] = useState<TimelineZoom>(1);
+  const zoomScroll = useRef<number | null>(null);
+  const timelineVisible = view === "timeline" && goals.length > 0;
   const panStart = useRef({ x: 0, scrollLeft: 0 });
   const todayRef = useRef<HTMLTimeElement>(null);
   const openTimeline = useRef<string | undefined>(undefined);
@@ -311,16 +318,27 @@ export function FlowBoard({
 
   useLayoutEffect(() => {
     const strip = timelineRef.current;
+    if (!strip) return;
+    const measure = () => setTimelineWidth(strip.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [timelineVisible]);
+
+  useLayoutEffect(() => {
+    const strip = timelineRef.current;
+    if (strip && strip.clientWidth !== timelineWidth) return;
     const opening = openTimeline.current !== project?.id;
     openTimeline.current = strip ? project?.id : undefined;
     if (!strip) return;
-
-    const reveal = () => revealTimeline(opening);
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [view, project?.id, selected?.id, selected?.dueDate]);
+    if (zoomScroll.current !== null) {
+      strip.scrollLeft = zoomScroll.current;
+      zoomScroll.current = null;
+    } else {
+      revealTimeline(opening || !goalId);
+    }
+  }, [view, project?.id, goalId, selected?.id, selected?.dueDate, timelineWidth, zoom]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -474,12 +492,61 @@ export function FlowBoard({
 
   function timeline() {
     const preview = drag.preview;
-    const layout = timelineLayout(goals, today);
+    const layout = timelineLayout(goals, today, timelineWidth, zoom);
+    const percent = layout.scale < 0.01 ? "<1%" : Math.round(layout.scale * 100) + "%";
+
+    function changeZoom(next: TimelineZoom | null) {
+      const strip = timelineRef.current;
+      if (!strip || next === null || next === zoom) return;
+      // Keep a visible selection under the same point, or zoom around the viewport centre.
+      const viewport = strip.getBoundingClientRect();
+      const target = selectedNode.current?.getBoundingClientRect();
+      const x = goalId && target ? target.left + target.width / 2 - viewport.left : -1;
+      const anchor = x >= 0 && x <= viewport.width ? x : viewport.width / 2;
+      const offset = strip.scrollLeft + anchor - layout.gutter;
+      zoomScroll.current = next === "fit" ? 0 : layout.gutter + offset * (next / layout.scale) - anchor;
+      setZoom(next);
+    }
+
     return (
       <div className={styles.sky}>
-        <div className={styles.row}>
+        <div className={styles.timelineTools}>
           <strong>{dateRange}</strong>
           <span>{preview ? copy.drop : copy.drag} ↔</span>
+          <div className={styles.zoom} role="group" aria-label={copy.zoom}>
+            <div className={styles.scale}>
+              <button
+                type="button"
+                aria-label={copy.zoomOut}
+                title={copy.zoomOut}
+                disabled={layout.zoomOut === null}
+                onClick={() => changeZoom(layout.zoomOut)}
+              >
+                <Minus size={16} />
+              </button>
+              <button
+                type="button"
+                title={copy.resetZoom}
+                aria-label={percent + " · " + copy.resetZoom}
+                onClick={() => changeZoom(1)}
+              >
+                {percent}
+              </button>
+              <button
+                type="button"
+                aria-label={copy.zoomIn}
+                title={copy.zoomIn}
+                disabled={layout.zoomIn === null}
+                onClick={() => changeZoom(layout.zoomIn)}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <button type="button" className={styles.fit} aria-pressed={zoom === "fit"} onClick={() => changeZoom("fit")}>
+              <Maximize size={15} />
+              {copy.fit}
+            </button>
+          </div>
           <button type="button" className={styles.todayButton} onClick={() => revealTimeline(true)}>
             <CalendarDays size={15} aria-hidden="true" />
             {copy.today}
@@ -489,8 +556,11 @@ export function FlowBoard({
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
             <div
               className={styles.track}
+              data-compact={layout.compact || undefined}
+              data-fitted={layout.zoomOut === null || undefined}
               style={
                 {
+                  "--gutter": layout.gutter + "px",
                   "--span": layout.spanWidth + "px",
                   "--caption-width": layout.captionWidth + "px",
                   "--extra-rows": layout.extraRows,
@@ -531,6 +601,7 @@ export function FlowBoard({
                   }}
                   aria-pressed={g === displayed}
                   className={styles.node}
+                  title={layout.compact ? [g.title, format(g.dueDate, { dateStyle: "long" }), status(g)].join(" · ") : undefined}
                   data-shared={layout.slots[index].shared || undefined}
                   style={
                     {
@@ -544,10 +615,15 @@ export function FlowBoard({
                     {goalComplete(g) && <Check size={11} strokeWidth={3} />}
                   </span>
                   <span className={styles.caption} ref={g === displayed ? selectedNode : null}>
-                    <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
+                    <time dateTime={g.dueDate}>
+                      {layout.compact
+                        ? format(g.dueDate, { month: "2-digit", day: "2-digit" }).replace(/\s/g, "")
+                        : format(g.dueDate)}
+                    </time>
                     <strong>{g.title}</strong>
                     <small>
-                      {goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}
+                      {!layout.compact && goalComplete(g) ? copy.done : ratio(g)}
+                      {!layout.compact && status(g) === copy.late && " · " + copy.late}
                     </small>
                   </span>
                 </button>

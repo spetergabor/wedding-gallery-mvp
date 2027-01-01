@@ -40,34 +40,63 @@ export function shiftDeadline(day: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+export type TimelineZoom = number | "fit";
+const zoomSteps = [0.01, 0.02, 0.03, 0.05, 0.1, 0.15, 0.2, 0.25, 1 / 3, 0.5, 2 / 3, 0.8, 1, 1.25, 1.5, 2, 3, 4];
+
 // The server orders deadlines by date. Use UTC days so DST never distorts the scale.
-export function timelineLayout(goals: Pick<FlowGoal, "dueDate">[], today: string) {
+export function timelineLayout(goals: Pick<FlowGoal, "dueDate">[], today: string, viewport = 0, zoom: TimelineZoom = 1) {
   const first = Date.parse(goals[0]?.dueDate ?? today);
   const days = goals.map((g) => (Date.parse(g.dueDate) - first) / 86_400_000);
   const span = days[days.length - 1] ?? 0;
   const position = (day: number) => (span ? day / span : 0.5);
   const current = (Date.parse(today) - first) / 86_400_000;
 
-  // Captions alternate sides. Widen the whole scale if two labels on the same
-  // side are close, and stack coincident deadlines without shifting their date.
+  // Keep the original day spacing at 100%. Reserve the same space at both
+  // ends at every zoom level so the first and last captions stay visible.
   let sameSideGap = Infinity;
+  for (let i = 2; i < days.length; i++) {
+    const gap = days[i] - days[i - 2];
+    if (gap > 0) sameSideGap = Math.min(sameSideGap, gap);
+  }
+  const dayWidth = Math.max(48, 132 / sameSideGap);
+  const maxCaption = Math.min(244, dayWidth * sameSideGap - 12, viewport ? Math.max(120, viewport / 3) : 244);
+  const gutter = Math.ceil(maxCaption / 2) + 20;
+  const available = Math.max(0, viewport - 2 * gutter);
+  const baseWidth = Math.max(span * dayWidth, available);
+  const fit = span && available ? available / baseWidth : 1;
+  const scale = span ? Math.max(fit, zoom === "fit" ? fit : zoom) : 1;
+  const spanWidth = scale === fit && available ? available : baseWidth * scale;
+  const pixelsPerDay = span ? spanWidth / span : dayWidth;
+  const captionWidth = Math.max(120, Math.min(maxCaption, pixelsPerDay * sameSideGap - 12));
+  const compact = (scale < 1 || zoom === "fit") && days.some((day, i) => i > 0 && (day - days[i - 1]) * pixelsPerDay < 66);
+
+  // Stack nearby captions independently above and below the axis. Only the
+  // vertical row changes, so even dense dates keep their exact position.
+  const rows: number[][] = [[], []];
   let extraRows = 0;
-  let repeat = 0;
   const slots = days.map((day, i) => {
-    repeat = days[i - 1] === day ? repeat + 1 : 0;
-    const row = Math.floor(repeat / 2);
+    const ends = rows[i % 2];
+    const x = day * pixelsPerDay;
+    let row = ends.findIndex((end) => end <= x + 0.01);
+    if (row === -1) row = ends.length;
+    ends[row] = x + captionWidth + 12;
     extraRows = Math.max(extraRows, row);
-    if (i >= 2 && days[i - 2] !== day) sameSideGap = Math.min(sameSideGap, day - days[i - 2]);
-    return { position: position(day), shared: repeat > 0 || days[i + 1] === day, row };
+    return { position: position(day), shared: days[i - 1] === day || days[i + 1] === day, row };
   });
 
-  const dayWidth = Math.max(48, 132 / sameSideGap);
+  const smaller = zoomSteps.filter((step) => step < scale).at(-1);
+  const zoomOut: TimelineZoom | null = scale === fit ? null : smaller && smaller > fit ? smaller : "fit";
   return {
     slots,
     extraRows,
-    spanWidth: span * dayWidth,
-    captionWidth: Math.min(244, dayWidth * sameSideGap - 12),
-    sharedToday: slots.some((slot, i) => slot.shared && days[i] === current),
+    gutter,
+    spanWidth,
+    captionWidth,
+    scale,
+    compact,
+    zoomOut,
+    zoomIn: span ? zoomSteps.find((step) => step > scale) ?? null : null,
+    sharedToday: compact || slots.some((slot, i) => slot.shared && days[i] === current),
     today: current < 0 ? 0 : current > span ? 1 : position(current),
     edge: current < 0 ? "start" : current > span ? "end" : undefined,
   };

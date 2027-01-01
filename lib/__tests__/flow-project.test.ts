@@ -60,6 +60,62 @@ test("same-day goals share a date position and have separate rows for additional
   assert.equal(timelineLayout([day], day.dueDate).slots[0].position, 0.5);
 });
 
+test("fit shows all dates without horizontal scrolling and separates crowded labels", () => {
+  const first = "2027-01-01";
+  const offsets = [0, 1, 2, 2, 2, 4, 17, 91, 370];
+  const goals = offsets.map((days) => ({ dueDate: shiftDeadline(first, days) }));
+  for (const width of [320, 768, 1440, 1760]) {
+    const layout = timelineLayout(goals, "2027-01-03", width, "fit");
+    assert.equal(layout.spanWidth + 2 * layout.gutter, width);
+    assert.equal(layout.zoomOut, null);
+    assert.ok(layout.zoomIn && layout.zoomIn > layout.scale);
+    assert.ok(layout.gutter >= layout.captionWidth / 2);
+    assert.ok(layout.compact);
+    assert.equal(layout.today, 2 / 370);
+    const ends = new Map<number, number>();
+    for (const [i, slot] of layout.slots.entries()) {
+      assert.equal(slot.position, offsets[i] / 370);
+      const lane = 2 * slot.row + (i % 2);
+      const x = layout.spanWidth * slot.position;
+      assert.ok(x >= (ends.get(lane) ?? 0));
+      ends.set(lane, x + layout.captionWidth);
+    }
+  }
+});
+
+test("zoom steps preserve the date scale and use the viewport as the smallest width", () => {
+  const goals = ["2027-01-01", "2027-01-21", "2027-03-22"].map((dueDate) => ({ dueDate }));
+  const layout = (zoom: number | "fit") => timelineLayout(goals, "2027-01-11", 1200, zoom);
+  const normal = layout(1);
+  assert.equal(normal.spanWidth, 80 * 48);
+  assert.equal(layout(2).spanWidth, normal.spanWidth * 2);
+  assert.equal(layout(4).zoomIn, null);
+  let step = layout(4);
+  while (step.zoomOut !== null) {
+    const smaller = layout(step.zoomOut);
+    assert.ok(smaller.spanWidth < step.spanWidth);
+    assert.equal(smaller.today, 0.125);
+    assert.equal(smaller.slots[1].position, 0.25);
+    step = smaller;
+  }
+  assert.deepEqual(step, layout("fit"));
+  assert.equal(layout(0.01).spanWidth, step.spanWidth);
+});
+
+test("short projects can still be enlarged and single-date projects stay centred", () => {
+  const today = "2027-06-02";
+  const goals = [{ dueDate: today }, { dueDate: "2027-06-03" }];
+  const normal = timelineLayout(goals, today, 1400);
+  assert.equal(normal.zoomOut, null);
+  assert.equal(normal.spanWidth + 2 * normal.gutter, 1400);
+  assert.ok(timelineLayout(goals, today, 1400, 1.25).spanWidth > normal.spanWidth);
+  const single = timelineLayout(goals.slice(0, 1), today, 360, 4);
+  assert.equal(single.zoomIn, null);
+  assert.equal(single.zoomOut, null);
+  assert.equal(single.spanWidth + 2 * single.gutter, 360);
+  assert.equal(single.slots[0].position, 0.5);
+});
+
 test("monthly calendar starts on Monday, includes leap days and wraps full weeks", () => {
   assert.equal(monthGrid("2027-02")[0], "2027-02-01");
   assert.equal(monthGrid("2027-02").length, 28);
