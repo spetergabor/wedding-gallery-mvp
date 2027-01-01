@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type TransitionStartFunction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TransitionStartFunction } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, NotebookPen, Pencil, Trash2, Upload, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, NotebookPen, Pencil, Trash2, Upload, X } from "lucide-react";
 import { flowImageEdge, flowUploadLimit, type FlowGoal, type FlowNote, type FlowPhoto } from "@/lib/flow-project";
 import { saveFlow } from "./actions";
 import type { flowCopy } from "./copy";
@@ -92,6 +92,61 @@ function PhotoViewer({ photos, initial, copy, close, remove }: {
   );
 }
 
+function NoteReader({ notes, index, copy, select, edit }: {
+  notes: FlowNote[];
+  index: number;
+  copy: Copy;
+  select: (id: string | null) => void;
+  edit: (note: FlowNote) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLParagraphElement>(null);
+  const note = notes[index];
+  const move = (offset: number) => select(notes[(index + offset + notes.length) % notes.length].id);
+
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    body.current!.scrollTop = 0;
+    body.current!.focus({ preventScroll: true });
+  }, [note.id]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.noteReader}
+      aria-label={copy.note}
+      onCancel={() => select(null)}
+      onClick={(event) => { if (event.target === event.currentTarget) select(null); }}
+      onKeyDown={(event) => {
+        if (notes.length < 2 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === "ArrowLeft") move(-1);
+        if (event.key === "ArrowRight") move(1);
+      }}
+    >
+      <header>
+        <strong>{copy.note}</strong>
+        <button type="button" onClick={() => { select(null); edit(note); }}>
+          <Pencil size={15} />{copy.edit}
+        </button>
+        <button type="button" aria-label={copy.close} onClick={() => select(null)}><X size={20} /></button>
+      </header>
+      <p ref={body} tabIndex={0}>{note.body}</p>
+      {notes.length > 1 && (
+        <footer>
+          <button type="button" aria-label={copy.previousNote} onClick={() => move(-1)}><ChevronLeft size={20} /></button>
+          <span aria-live="polite">{index + 1} / {notes.length}</span>
+          <button type="button" aria-label={copy.nextNote} onClick={() => move(1)}><ChevronRight size={20} /></button>
+        </footer>
+      )}
+    </dialog>
+  );
+}
+
 export function FlowMaterials({ workspace, projectId, goal, copy, pending, startTransition, editNote, removePhoto }: {
   workspace: string;
   projectId: string;
@@ -106,6 +161,8 @@ export function FlowMaterials({ workspace, projectId, goal, copy, pending, start
   const router = useRouter();
   const [dragging, setDragging] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [readingId, setReadingId] = useState<string | null>(null);
+  const noteIndex = goal.notes.findIndex((note) => note.id === readingId);
   const [progress, setProgress] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const upload = useCallback((files: File[]) => {
@@ -217,13 +274,26 @@ export function FlowMaterials({ workspace, projectId, goal, copy, pending, start
         <div className={styles.notes}>
           {goal.notes.map((note) => (
             <article key={note.id}>
-              <p>{note.body}</p>
+              <button
+                type="button"
+                className={styles.notePreview}
+                aria-haspopup="dialog"
+                aria-label={copy.openNote + " · " + note.body.slice(0, 80)}
+                title={copy.openNote}
+                onClick={() => setReadingId(note.id)}
+              >
+                <span>{note.body}</span>
+                <Maximize2 size={14} aria-hidden="true" />
+              </button>
               <button type="button" className={styles.icon} aria-label={copy.editNote} onClick={() => editNote(note)}>
                 <Pencil size={14} />
               </button>
             </article>
           ))}
         </div>
+      )}
+      {noteIndex >= 0 && (
+        <NoteReader notes={goal.notes} index={noteIndex} copy={copy} select={setReadingId} edit={editNote} />
       )}
       {viewer !== null && goal.photos[viewer] && (
         <PhotoViewer photos={goal.photos} initial={viewer} copy={copy} close={() => setViewer(null)} remove={removePhoto} />
