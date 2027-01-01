@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -17,7 +17,15 @@ import {
   X,
 } from "lucide-react";
 import type { AdminLanguage } from "@/lib/admin-language";
-import { goalComplete, monthGrid, shiftDeadline, type FlowGoal, type FlowProject, type FlowTask } from "@/lib/flow-project";
+import {
+  goalComplete,
+  monthGrid,
+  shiftDeadline,
+  todayPosition,
+  type FlowGoal,
+  type FlowProject,
+  type FlowTask,
+} from "@/lib/flow-project";
 import { saveFlow } from "./actions";
 import { flowCopy } from "./copy";
 import styles from "./flows.module.css";
@@ -250,6 +258,8 @@ export function FlowBoard({
       ].join(" – ")
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
+  const todayRef = useRef<HTMLTimeElement>(null);
+  const openTimeline = useRef<string | undefined>(undefined);
   const selectedNode = useRef<HTMLSpanElement>(null);
   const drag = useDeadlineDrag((goal, date) => {
     const form = new FormData();
@@ -259,15 +269,17 @@ export function FlowBoard({
     send("reschedule", form, undefined, () => choose(goal.id));
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const strip = timelineRef.current;
-    const node = selectedNode.current;
+    const opening = openTimeline.current !== project?.id;
+    openTimeline.current = strip ? project?.id : undefined;
+    const node = opening ? todayRef.current : selectedNode.current;
     if (!strip || !node) return;
 
     const reveal = () => {
       const viewport = strip.getBoundingClientRect();
       const goal = node.getBoundingClientRect();
-      if (goal.left < viewport.left + 12 || goal.right > viewport.right - 12) {
+      if (opening || goal.left < viewport.left + 12 || goal.right > viewport.right - 12) {
         strip.scrollLeft += goal.left + goal.width / 2 - viewport.left - viewport.width / 2;
       }
     };
@@ -275,7 +287,7 @@ export function FlowBoard({
     const observer = new ResizeObserver(reveal);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [view, selected?.id, selected?.dueDate]);
+  }, [view, project?.id, selected?.id, selected?.dueDate]);
   const status = (g: FlowGoal) =>
     goalComplete(g) ? copy.done : g.dueDate < today ? copy.late : count(g) ? copy.active : copy.planned;
   const open = (item: Editing | null) => {
@@ -415,6 +427,7 @@ export function FlowBoard({
 
   function timeline() {
     const preview = drag.preview;
+    const position = todayPosition(goals, today);
     return (
       <div className={styles.sky}>
         <div className={styles.row}>
@@ -459,6 +472,16 @@ export function FlowBoard({
                 </button>
               ))}
               {silk}
+              <time
+                ref={todayRef}
+                className={styles.todayMarker}
+                dateTime={today}
+                aria-current="date"
+                data-edge={position === 0 ? "start" : position === 1 ? "end" : undefined}
+                style={{ "--position": position } as React.CSSProperties}
+              >
+                <span>{copy.today} · {format(today, { dateStyle: "medium" })}</span>
+              </time>
             </div>
           </div>
           {preview && (
