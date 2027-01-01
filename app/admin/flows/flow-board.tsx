@@ -21,7 +21,7 @@ import {
   goalComplete,
   monthGrid,
   shiftDeadline,
-  todayPosition,
+  timelineLayout,
   type FlowGoal,
   type FlowProject,
   type FlowTask,
@@ -433,7 +433,7 @@ export function FlowBoard({
 
   function timeline() {
     const preview = drag.preview;
-    const position = todayPosition(goals, today);
+    const layout = timelineLayout(goals, today);
     return (
       <div className={styles.sky}>
         <div className={styles.row}>
@@ -448,6 +448,13 @@ export function FlowBoard({
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
             <div
               className={styles.track}
+              style={
+                {
+                  "--span": layout.spanWidth + "px",
+                  "--caption-width": layout.captionWidth + "px",
+                  "--extra-rows": layout.extraRows,
+                } as React.CSSProperties
+              }
               onPointerDown={(event) => {
                 const strip = timelineRef.current;
                 if (event.target !== event.currentTarget || event.pointerType !== "mouse" || event.button !== 0) return;
@@ -463,7 +470,7 @@ export function FlowBoard({
                 }
               }}
             >
-              {goals.map((g) => (
+              {goals.map((g, index) => (
                 <button
                   key={g.id}
                   type="button"
@@ -483,7 +490,14 @@ export function FlowBoard({
                   }}
                   aria-pressed={g === displayed}
                   className={styles.node}
-                  style={{ "--tone": silkTones[g.phase] } as React.CSSProperties}
+                  data-shared={layout.slots[index].shared || undefined}
+                  style={
+                    {
+                      "--tone": silkTones[g.phase],
+                      "--position": layout.slots[index].position,
+                      "--row": layout.slots[index].row,
+                    } as React.CSSProperties
+                  }
                 >
                   <span className={styles.orb} title={copy.drag} aria-hidden="true">
                     {goalComplete(g) && <Check size={11} strokeWidth={3} />}
@@ -503,8 +517,9 @@ export function FlowBoard({
                 className={styles.todayMarker}
                 dateTime={today}
                 aria-current="date"
-                data-edge={position === 0 ? "start" : position === 1 ? "end" : undefined}
-                style={{ "--position": position } as React.CSSProperties}
+                data-edge={layout.edge}
+                data-shared={layout.sharedToday || undefined}
+                style={{ "--position": layout.today } as React.CSSProperties}
               >
                 <span>{copy.today} · {format(today, { dateStyle: "medium" })}</span>
               </time>

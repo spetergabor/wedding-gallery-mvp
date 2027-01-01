@@ -21,19 +21,37 @@ export function shiftDeadline(day: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
-// Goals are evenly spaced and ordered by deadline. Interpolate within each gap.
-export function todayPosition(goals: Pick<FlowGoal, "dueDate">[], today: string) {
-  const next = goals.findIndex((goal) => goal.dueDate >= today);
-  if (next === -1) return 1;
-  if (goals[next].dueDate === today) {
-    let end = next + 1;
-    while (goals[end]?.dueDate === today) end++;
-    return (next + end) / (2 * goals.length);
-  }
-  if (next === 0) return 0;
-  const start = Date.parse(goals[next - 1].dueDate);
-  const fraction = (Date.parse(today) - start) / (Date.parse(goals[next].dueDate) - start);
-  return (next - 0.5 + fraction) / goals.length;
+// The server orders deadlines by date. Use UTC days so DST never distorts the scale.
+export function timelineLayout(goals: Pick<FlowGoal, "dueDate">[], today: string) {
+  const first = Date.parse(goals[0]?.dueDate ?? today);
+  const days = goals.map((g) => (Date.parse(g.dueDate) - first) / 86_400_000);
+  const span = days[days.length - 1] ?? 0;
+  const position = (day: number) => (span ? day / span : 0.5);
+  const current = (Date.parse(today) - first) / 86_400_000;
+
+  // Captions alternate sides. Widen the whole scale if two labels on the same
+  // side are close, and stack coincident deadlines without shifting their date.
+  let sameSideGap = Infinity;
+  let extraRows = 0;
+  let repeat = 0;
+  const slots = days.map((day, i) => {
+    repeat = days[i - 1] === day ? repeat + 1 : 0;
+    const row = Math.floor(repeat / 2);
+    extraRows = Math.max(extraRows, row);
+    if (i >= 2 && days[i - 2] !== day) sameSideGap = Math.min(sameSideGap, day - days[i - 2]);
+    return { position: position(day), shared: repeat > 0 || days[i + 1] === day, row };
+  });
+
+  const dayWidth = Math.max(48, 132 / sameSideGap);
+  return {
+    slots,
+    extraRows,
+    spanWidth: span * dayWidth,
+    captionWidth: Math.min(244, dayWidth * sameSideGap - 12),
+    sharedToday: slots.some((slot, i) => slot.shared && days[i] === current),
+    today: current < 0 ? 0 : current > span ? 1 : position(current),
+    edge: current < 0 ? "start" : current > span ? "end" : undefined,
+  };
 }
 
 export function monthGrid(month: string) {

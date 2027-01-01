@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalComplete, monthGrid, parseDeadline, shiftDeadline, todayPosition } from "../flow-project";
+import { goalComplete, monthGrid, parseDeadline, shiftDeadline, timelineLayout } from "../flow-project";
 
 test("only the last check closes a goal, reopening a task or adding a step reopens the goal", () => {
   const goal = {
@@ -37,15 +37,27 @@ test("timeline moves by calendar days across month, DST and year boundaries with
   assert.equal(shiftDeadline("9999-12-31", 4), "9999-12-31");
 });
 
-test("today sits on the deadline, between adjacent dates, or at the appropriate end of the track", () => {
-  const goals = [{ dueDate: "2027-03-27" }, { dueDate: "2027-03-31" }];
-  assert.equal(todayPosition(goals, "2027-03-26"), 0);
-  assert.equal(todayPosition(goals, "2027-03-27"), 0.25);
-  assert.equal(todayPosition(goals, "2027-03-28"), 0.375);
-  assert.equal(todayPosition(goals, "2027-03-31"), 0.75);
-  assert.equal(todayPosition(goals, "2027-04-01"), 1);
-  assert.equal(todayPosition([goals[0], goals[0], ...goals], "2027-03-27"), 0.375);
-  assert.equal(todayPosition([goals[0]], "2027-03-27"), 0.5);
+test("timeline distances are proportional to elapsed UTC days even across DST", () => {
+  const goals = ["2027-03-26", "2027-03-28", "2027-04-03"].map((dueDate) => ({ dueDate }));
+  const layout = timelineLayout(goals, "2027-03-31");
+  assert.deepEqual(layout.slots.map((slot) => slot.position), [0, 0.25, 1]);
+  assert.equal(layout.today, 0.625);
+  assert.equal(timelineLayout(goals, "2027-03-28").today, 0.25);
+  assert.equal(timelineLayout(goals, "2027-03-25").edge, "start");
+  assert.equal(timelineLayout(goals, "2027-04-04").edge, "end");
+});
+
+test("same-day goals share a date position and have separate rows for additional pairs", () => {
+  const day = { dueDate: "2028-02-29" };
+  const layout = timelineLayout([day, day, day, day, { dueDate: "2028-03-01" }], day.dueDate);
+  assert.deepEqual(layout.slots.map((slot) => slot.position), [0, 0, 0, 0, 1]);
+  assert.deepEqual(layout.slots.map((slot) => slot.row), [0, 0, 1, 1, 0]);
+  assert.equal(layout.sharedToday, true);
+  assert.equal(layout.today, 0);
+  assert.equal(layout.edge, undefined);
+  assert.ok(layout.captionWidth < layout.spanWidth);
+  assert.equal(timelineLayout([day, day], day.dueDate).today, 0.5);
+  assert.equal(timelineLayout([day], day.dueDate).slots[0].position, 0.5);
 });
 
 test("monthly calendar starts on Monday, includes leap days and wraps full weeks", () => {
