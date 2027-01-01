@@ -32,7 +32,7 @@ const views = [
   { id: "calendar", icon: CalendarDays },
 ] as const;
 const phases = ["#f26776", "#557df4", "#26c4ae", "#cec9ff"];
-const diameters = [104, 128, 112, 162, 100, 124, 96];
+const silkTones = ["#ff998b", "#87b6ff", "#50e0cb", "#c9aeff"];
 const monthKey = (date: string) => date.slice(0, 7);
 const count = (goal: FlowGoal) => goal.tasks.filter((task) => task.done).length;
 const ratio = (goal: FlowGoal) => `${count(goal)}/${goal.tasks.length}`;
@@ -42,6 +42,36 @@ function moveMonth(month: string, offset: number) {
   d.setUTCMonth(d.getUTCMonth() + offset);
   return d.toISOString().slice(0, 7);
 }
+
+// The threads stay behind the scrollable goals, independent of the number of dates.
+const silk = (
+  <svg className={styles.silk} aria-hidden="true" viewBox="0 0 736 304" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="silk-thread">
+        <stop stopColor="#fc9577" />
+        <stop offset=".34" stopColor="#e7a6eb" />
+        <stop offset=".51" stopColor="#769bff" />
+        <stop offset=".65" stopColor="#52d9c8" />
+        <stop offset=".81" stopColor="#80b5ff" />
+        <stop offset="1" stopColor="#bd92ff" />
+      </linearGradient>
+    </defs>
+    {Array.from({ length: 34 }, (_, i) => {
+      const y = i - 16.5;
+      return (
+        <path
+          key={i}
+          d={`M-10 ${150 + y * 0.32} C110 ${108 - y * 1.6} 152 ${210 + y * 2.7} 305 ${151 - y * 0.5}
+            S490 ${121 - y * 2.3} 592 ${152 + y * 0.8} S685 ${166 - y * 1.2} 746 149`}
+          stroke="url(#silk-thread)"
+          strokeWidth=".76"
+          opacity={0.25 + 0.55 * Math.abs(y) / 17}
+          fill="none"
+        />
+      );
+    })}
+  </svg>
+);
 
 function Meter({ value, total }: { value: number; total: number }) {
   return (
@@ -221,7 +251,7 @@ export function FlowBoard({
       ].join(" – ")
     : "";
   const timelineRef = useRef<HTMLDivElement>(null);
-  const selectedNode = useRef<HTMLButtonElement>(null);
+  const selectedNode = useRef<HTMLSpanElement>(null);
   const drag = useDeadlineDrag((goal, date) => {
     const form = new FormData();
     form.set("goalId", goal.id);
@@ -238,7 +268,7 @@ export function FlowBoard({
     const reveal = () => {
       const viewport = strip.getBoundingClientRect();
       const goal = node.getBoundingClientRect();
-      if (goal.left < viewport.left + 24 || goal.right > viewport.right - 24) {
+      if (goal.left < viewport.left + 12 || goal.right > viewport.right - 12) {
         strip.scrollLeft += goal.left + goal.width / 2 - viewport.left - viewport.width / 2;
       }
     };
@@ -393,12 +423,12 @@ export function FlowBoard({
           <span>{preview ? copy.drop : copy.drag} ↔</span>
         </div>
         <div className={styles.timeline}>
+          {silk}
           <div ref={timelineRef} className={styles.scroller} role="group" aria-label={copy.views[0]}>
             <div className={styles.track}>
-              {goals.map((g, i) => (
+              {goals.map((g) => (
                 <button
                   key={g.id}
-                  ref={g === displayed ? selectedNode : null}
                   type="button"
                   onPointerDown={(event) => {
                     if (event.pointerType === "touch" && !(event.target as Element).closest(`.${styles.orb}`)) {
@@ -416,21 +446,17 @@ export function FlowBoard({
                   }}
                   aria-pressed={g === displayed}
                   className={styles.node}
-                  style={
-                    {
-                      "--tone": phases[g.phase],
-                      "--diameter": diameters[i % diameters.length] + "px",
-                    } as React.CSSProperties
-                  }
+                  style={{ "--tone": silkTones[g.phase] } as React.CSSProperties}
                 >
-                  <span className={styles.cloud} />
-                  <span className={styles.orb} title={copy.drag}>
-                    {goalComplete(g) ? <Check size={15} /> : g === displayed ? "●" : "↔"}
+                  <span className={styles.orb} title={copy.drag} aria-hidden="true">
+                    {goalComplete(g) && <Check size={11} strokeWidth={3} />}
                   </span>
-                  <span className={styles.caption}>
+                  <span className={styles.caption} ref={g === displayed ? selectedNode : null}>
                     <time dateTime={g.dueDate}>{format(g.dueDate)}</time>
                     <strong>{g.title}</strong>
-                    <small>{goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}</small>
+                    <small>
+                      {goalComplete(g) ? copy.done : ratio(g) + (g.dueDate < today ? " · " + copy.late : "")}
+                    </small>
                   </span>
                 </button>
               ))}
@@ -439,7 +465,7 @@ export function FlowBoard({
           {preview && (
             <div
               className={styles.ruler}
-              style={{ "--tone": phases[preview.goal.phase], "--x": preview.x + "px" } as React.CSSProperties}
+              style={{ "--tone": silkTones[preview.goal.phase], "--x": preview.x + "px" } as React.CSSProperties}
             >
               <div className={styles.preview}>
                 <strong>{preview.goal.title}</strong>
@@ -467,7 +493,7 @@ export function FlowBoard({
         <div className={styles.phases}>
           {copy.phases.map((name, i) => (
             <span key={name}>
-              <i className={styles.dot} style={{ background: phases[i] }} />
+              <i className={styles.dot} style={{ background: silkTones[i] }} />
               {name}
             </span>
           ))}
