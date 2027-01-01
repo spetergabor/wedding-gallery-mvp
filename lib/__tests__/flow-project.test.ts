@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalComplete, monthGrid, parseDeadline, shiftDeadline, timelineLayout } from "../flow-project";
+import { goalComplete, monthGrid, parseDeadline, projectSummary, shiftDeadline, timelineLayout } from "../flow-project";
+
+test("project cards count completed milestones, show the earliest open one, and handle reopening", () => {
+  const project = { id: "p", title: "Portraits" };
+  const first = { title: "Location", phase: 0, dueDate: new Date("2027-01-03"), tasks: [{ done: true }] };
+  const next = { title: "Website", phase: 2, dueDate: new Date("2027-02-01"), tasks: [{ done: true }, { done: false }] };
+  const summary = () => projectSummary({ ...project, goals: [first, next] });
+  assert.deepEqual(summary(), {
+    ...project, completed: 1, total: 2, next: { title: "Website", phase: 2, dueDate: "2027-02-01" },
+  });
+  next.tasks[1].done = true;
+  assert.deepEqual(summary(), { ...project, completed: 2, total: 2, next: null });
+  first.tasks[0].done = false;
+  assert.equal(summary().completed, 1);
+  assert.equal(summary().next?.title, "Location");
+});
+
+test("empty projects and milestones with no tasks never count as completed", () => {
+  const project = { id: "p", title: "Portraits" };
+  assert.deepEqual(projectSummary({ ...project, goals: [] }), { ...project, completed: 0, total: 0, next: null });
+  const empty = { title: "Print", phase: 1, dueDate: new Date("2027-02-01"), tasks: [] };
+  const summary = projectSummary({ ...project, goals: [empty] });
+  assert.equal(summary.completed, 0);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.next?.title, "Print");
+});
 
 test("only the last check closes a goal, reopening a task or adding a step reopens the goal", () => {
   const goal = {

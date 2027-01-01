@@ -21,9 +21,28 @@ export function normalizeFlowNote(value: string) {
   return body && body.length <= flowNoteLimit && !body.includes("\0") ? body : null;
 }
 
-export function goalComplete(goal: Pick<FlowGoal, "tasks">) {
+type GoalProgress = { tasks: Pick<FlowTask, "done">[] };
+
+export function goalComplete(goal: GoalProgress) {
   return goal.tasks.length > 0 && goal.tasks.every((task) => task.done);
 }
+
+// Both queries use deadline order, so this is also the first goal the board opens.
+export function projectSummary(project: Pick<FlowProject, "id" | "title"> & {
+  goals: (GoalProgress & Pick<FlowGoal, "title" | "phase"> & { dueDate: Date })[];
+}) {
+  const { id, title, goals } = project;
+  const next = goals.find((goal) => !goalComplete(goal));
+  return {
+    id,
+    title,
+    completed: goals.filter(goalComplete).length,
+    total: goals.length,
+    next: next ? { title: next.title, phase: next.phase, dueDate: next.dueDate.toISOString().slice(0, 10) } : null,
+  };
+}
+
+export type FlowProjectSummary = ReturnType<typeof projectSummary>;
 
 // Deadlines are calendar dates. Keep them independent of the viewer's time zone.
 export function parseDeadline(value: string) {

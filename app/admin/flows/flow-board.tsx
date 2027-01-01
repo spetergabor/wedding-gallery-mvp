@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   CalendarDays,
   Check,
@@ -30,6 +32,7 @@ import {
   timelineLayout,
   type FlowGoal,
   type FlowProject,
+  type FlowProjectSummary,
   type FlowTask,
   type TimelineZoom,
 } from "@/lib/flow-project";
@@ -50,6 +53,7 @@ const views = [
 ] as const;
 const phases = ["#f26776", "#557df4", "#26c4ae", "#cec9ff"];
 const silkTones = ["#ff998b", "#87b6ff", "#50e0cb", "#c9aeff"];
+const projectHref = (id: string) => "/admin/flows?project=" + encodeURIComponent(id);
 const monthKey = (date: string) => date.slice(0, 7);
 const count = (goal: FlowGoal) => goal.tasks.filter((task) => task.done).length;
 const ratio = (goal: FlowGoal) => `${count(goal)}/${goal.tasks.length}`;
@@ -243,12 +247,14 @@ function FlowDialog({
 
 export function FlowBoard({
   projects,
+  project,
   language,
   today,
   workspace,
   workspaceBanner,
 }: {
-  projects: FlowProject[];
+  projects: FlowProjectSummary[];
+  project: FlowProject | null;
   language: AdminLanguage;
   today: string;
   workspace: string;
@@ -257,13 +263,11 @@ export function FlowBoard({
   const router = useRouter();
   const copy = flowCopy[language];
   const [view, setView] = useState<View>("timeline");
-  const [projectId, setProjectId] = useState("");
   const [goalId, setGoalId] = useState("");
   const [month, setMonth] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const project = projects.find((p) => p.id === projectId) ?? projects[0];
   const [goals, previewToggle] = useOptimistic(project?.goals ?? [], (items, task: FlowTask) =>
     items.map((goal) =>
       goal.tasks.some((t) => t.id === task.id)
@@ -379,9 +383,12 @@ export function FlowBoard({
           setError(copy[result.error]);
           return;
         }
-        if ((op === "project" && result.createdId) || op === "removeProject") {
-          setProjectId(result.createdId ?? "");
+        if (op === "project" && result.createdId) {
+          router.push(projectHref(result.createdId));
+          setView("timeline");
           choose("");
+        } else if (op === "removeProject") {
+          router.replace("/admin/flows");
         } else if (op === "goal") {
           choose(result.createdId ?? displayed?.id ?? "");
         } else if (op === "removeGoal") {
@@ -791,13 +798,84 @@ export function FlowBoard({
     );
   }
 
+  function overview() {
+    if (!projects.length) {
+      return (
+        <div className={styles.empty}>
+          <Waypoints size={30} />
+          <h2>{copy.first}</h2>
+          <p>{copy.hint}</p>
+          <button type="button" className={styles.primary} onClick={() => open({ op: "project" })}>
+            <Plus size={16} />
+            {copy.addProject}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <section className={styles.overview} aria-labelledby="flow-projects">
+        <div className={styles.overviewTitle}>
+          <h2 id="flow-projects">{copy.projects}</h2>
+          <span>{projects.length}</span>
+          <div>{silk}</div>
+        </div>
+        <ul className={styles.projectGrid}>
+          {projects.map(({ id, title, completed, total, next }) => (
+            <li key={id}>
+              <Link href={projectHref(id)} prefetch={false} className={styles.projectCard}>
+                <div className={styles.cardTitle}>
+                  <h3>{title}</h3>
+                  <ArrowRight size={19} aria-hidden="true" />
+                </div>
+                <div className={styles.cardProgress}>
+                  <span>{copy.completedMilestones}</span>
+                  <strong>{completed}/{total}</strong>
+                </div>
+                <Meter value={completed} total={total} />
+                <div className={styles.cardNext}>
+                  {next ? (
+                    <>
+                      <div className={styles.row}>
+                        <span>{copy.nextMilestone}</span>
+                        <time dateTime={next.dueDate} className={next.dueDate < today ? styles.overdue : undefined}>
+                          <CalendarDays size={13} aria-hidden="true" />
+                          {format(next.dueDate, { dateStyle: "medium" })}
+                        </time>
+                      </div>
+                      <strong title={next.title}>
+                        <i className={styles.dot} style={{ background: silkTones[next.phase] }} />
+                        <span>{next.title}</span>
+                      </strong>
+                    </>
+                  ) : total ? (
+                    <span className={styles.done}><Check size={17} />{copy.finished}</span>
+                  ) : (
+                    <span><CircleDashed size={16} />{copy.noMilestones}</span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   return (
     <main className={styles.flow}>
       <header className={styles.toolbar}>
-        <h1 className={styles.cap}>
-          <Milestone size={15} />
-          {copy.title}
-        </h1>
+        {project ? (
+          <button type="button" className={styles.back} disabled={pending} onClick={() => router.push("/admin/flows")}>
+            <ArrowLeft size={17} />
+            {copy.projects}
+          </button>
+        ) : (
+          <h1 className={styles.cap}>
+            <Milestone size={15} />
+            {copy.title}
+          </h1>
+        )}
         <button type="button" className={styles.link} onClick={() => open({ op: "project" })}>
           <Plus size={15} />
           {copy.addProject}
@@ -814,17 +892,7 @@ export function FlowBoard({
         </button>
       </header>
       {workspaceBanner}
-      {!project ? (
-        <div className={styles.empty}>
-          <Waypoints size={30} />
-          <h2>{copy.first}</h2>
-          <p>{copy.hint}</p>
-          <button type="button" className={styles.primary} onClick={() => open({ op: "project" })}>
-            <Plus size={16} />
-            {copy.addProject}
-          </button>
-        </div>
-      ) : (
+      {!project ? overview() : (
         <>
           <div className={styles.heading}>
             <div className={styles.project}>
@@ -833,14 +901,17 @@ export function FlowBoard({
                 value={project.id}
                 disabled={pending}
                 onChange={(event) => {
-                  setProjectId(event.target.value);
-                  choose("");
-                  setError("");
+                  const href = projectHref(event.target.value);
+                  startTransition(() => {
+                    router.replace(href);
+                    choose("");
+                    setError("");
+                  });
                 }}
               >
                 {projects.map((p) => (
                   <option value={p.id} key={p.id}>
-                    {p.title}
+                    {p.title}{p.id !== project.id && " · " + p.completed + "/" + p.total}
                   </option>
                 ))}
               </select>
@@ -855,13 +926,10 @@ export function FlowBoard({
             </div>
             <div className={styles.progress} aria-live="polite">
               <Meter value={completed} total={goals.length} />
-              {goals.length > 0 && completed === goals.length ? (
-                <span className={styles.done}>✓ {copy.finished}</span>
-              ) : (
-                <span>
-                  {copy.goals} · {completed}/{goals.length}
-                </span>
-              )}
+              <span className={goals.length > 0 && completed === goals.length ? styles.done : undefined}>
+                {goals.length > 0 && completed === goals.length && "✓ "}
+                {copy.views[1]} · {completed}/{goals.length}
+              </span>
             </div>
             <button type="button" className={styles.primary} onClick={() => newGoal()}>
               <Plus size={16} />

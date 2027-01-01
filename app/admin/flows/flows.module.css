@@ -17,6 +17,8 @@
 }
 .toolbar,
 .heading,
+.overview,
+.flow > .empty,
 .sky + .detail {
   --line: #303543;
   --dim: #b6bed0;
@@ -46,8 +48,17 @@
   background: #131722;
   border-bottom: 1px solid var(--line);
 }
-.toolbar h1 {
+.toolbar h1,
+.back {
   margin-right: auto;
+}
+.back {
+  min-height: 44px;
+  color: var(--gold);
+  font-weight: 550;
+}
+.back:hover {
+  color: #ffedc8;
 }
 .exit {
   flex-shrink: 0;
@@ -82,6 +93,7 @@
   cursor: wait;
 }
 .flow button:focus-visible,
+.flow a:focus-visible,
 .flow input:focus-visible,
 .flow select:focus-visible,
 .flow textarea:focus-visible {
@@ -134,6 +146,116 @@
   letter-spacing: 0.18em;
   text-transform: uppercase;
   gap: 7px;
+}
+.overview {
+  max-width: calc(100% - 2 * var(--inset));
+  padding-block: clamp(20px, 3vw, 48px);
+}
+.overviewTitle,
+.cardTitle,
+.cardProgress,
+.cardNext > span,
+.cardNext time,
+.cardNext strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.overviewTitle {
+  gap: 14px;
+  margin-bottom: clamp(18px, 2vw, 32px);
+}
+.overviewTitle h2 {
+  font-size: clamp(28px, 3cqw, 38px);
+}
+.overviewTitle > span {
+  background: #1d2331;
+  color: var(--dim);
+  border-radius: 20px;
+  font-weight: 600;
+  padding: 3px 11px;
+}
+.overviewTitle > div {
+  flex: 1;
+  height: 66px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 16% 85%, transparent);
+}
+.overviewTitle .silk {
+  height: 150px;
+}
+.projectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
+  gap: clamp(14px, 1.5vw, 24px);
+}
+.projectCard {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #151923;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(18px, 2vw, 26px);
+  transition: background 0.15s, border-color 0.15s;
+}
+.cardTitle,
+.cardProgress {
+  justify-content: space-between;
+}
+.cardTitle {
+  align-items: flex-start;
+  margin-bottom: auto;
+}
+.cardTitle svg {
+  margin-top: 3px;
+  color: var(--dim);
+}
+.projectCard:is(:hover, :focus-visible) {
+  border-color: #e4c38999;
+  background: #1a1f2c;
+}
+.projectCard:is(:hover, :focus-visible) .cardTitle svg {
+  color: var(--gold);
+}
+.cardProgress {
+  margin: 24px 0 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.cardProgress strong {
+  font-size: 18px;
+  color: #f6f7fc;
+  font-variant-numeric: tabular-nums;
+}
+.cardNext {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-height: 68px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+  color: var(--dim);
+}
+.cardNext .row {
+  font-size: 12px;
+  gap: 4px 8px;
+}
+.cardNext .overdue {
+  color: #ff998b;
+}
+.cardNext strong {
+  min-width: 0;
+  color: #f6f7fc;
+  font-weight: 550;
+}
+.cardNext strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .heading {
   display: grid;
@@ -193,11 +315,13 @@
 .flow .primary:hover {
   background: #393633;
 }
-.heading .primary {
+.heading .primary,
+.flow > .empty .primary {
   background: #ffe1a3;
   color: #10131d;
 }
-.heading .primary:hover {
+.heading .primary:hover,
+.flow > .empty .primary:hover {
   background: #ffedc8;
 }
 .link {
@@ -269,6 +393,13 @@
   border: 1px solid #2b303d;
   border-radius: 14px;
   margin-bottom: var(--inset);
+}
+.flow > .empty {
+  background: #151923;
+  margin-top: var(--inset);
+}
+.flow > .empty .primary svg {
+  color: inherit;
 }
 .stack {
   display: flex;
